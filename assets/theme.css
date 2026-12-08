@@ -1,0 +1,62 @@
+/* Shared look for every page — colours taken from the G&J monogram. */
+:root {
+  --navy: #284e7a;
+  --navy-deep: #1b365a;
+  --navy-ink: #13263f;
+  --sage: #a3aa86;
+  --sage-deep: #7d8664;
+  --mist: #b8cdd6;
+  --ivory: #f7f2e8;
+  --paper: #fffdf8;
+  --ink: #1f2a3a;
+  --muted: #6b7484;
+  --line: #e6dfd1;
+  --ok: #3e7a57;
+  --warn: #a07432;
+  --err: #a8432f;
+  --radius: 18px;
+  --shadow: 0 1px 2px rgba(19, 38, 63, .06), 0 12px 30px -14px rgba(19, 38, 63, .28);
+  --serif: "Cormorant Garamond", "Cormorant", Georgia, serif;
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font-family: var(--sans); color: var(--ink); background: var(--ivory); }
+
+/* Navy with the same fine dot texture as the frame */
+.navy-texture {
+  background-color: var(--navy);
+  background-image:
+    radial-gradient(rgba(255, 255, 255, .05) 1px, transparent 1.2px),
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, .06), transparent 60%),
+    linear-gradient(180deg, var(--navy) 0%, var(--navy-deep) 100%);
+  background-size: 7px 7px, 100% 100%, 100% 100%;
+  color: var(--ivory);
+}
+
+.kicker { letter-spacing: .24em; text-transform: uppercase; font-size: 11px; font-weight: 600; }
+.serif { font-family: var(--serif); }
+
+.btn {
+  appearance: none; border: 0; border-radius: 14px; padding: 14px 16px; min-height: 50px;
+  font: 600 15px/1.2 var(--sans); cursor: pointer; display: inline-flex; align-items: center;
+  justify-content: center; gap: 8px; text-decoration: none; color: var(--ink);
+  transition: transform .12s ease, background-color .15s ease, opacity .15s ease;
+}
+.btn:active { transform: scale(.98); }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn:focus-visible { outline: 3px solid var(--sage); outline-offset: 2px; }
+.btn-primary { background: var(--navy); color: #fff; }
+.btn-primary:hover { background: var(--navy-deep); }
+.btn-sage { background: var(--sage); color: var(--navy-ink); }
+.btn-soft { background: #efe8da; }
+.btn-line { background: transparent; border: 1.5px solid var(--line); }
+.btn-ghost-light { background: rgba(255, 255, 255, .1); color: var(--ivory); border: 1px solid rgba(255, 255, 255, .22); }
+.btn-block { width: 100%; }
+
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

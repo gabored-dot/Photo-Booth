@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b365a">
+<meta name="robots" content="noindex">
+<title>Now printing</title>
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/theme.css">
+<style>
+  html, body { height: 100%; }
+  body { overflow: hidden; }
+  .screen { height: 100%; display: grid; grid-template-rows: auto 1fr auto; padding: 3vmin 4vmin; gap: 2.4vmin; }
+  .top { display: flex; align-items: center; gap: 2.4vmin; }
+  .top img { height: 11vmin; width: auto; }
+  .top .names { font-family: var(--serif); font-weight: 600; font-size: 5vmin; line-height: 1; color: #fff; }
+  .top .kicker { color: var(--sage); font-size: max(11px, 1.5vmin); margin-bottom: .8vmin; }
+  .top .spacer { flex: 1; }
+  .scan { display: flex; align-items: center; gap: 1.8vmin; background: var(--paper); color: var(--navy-ink); border-radius: 2vmin; padding: 1.2vmin 2vmin 1.2vmin 1.2vmin; }
+  .scan canvas { width: 13vmin !important; height: 13vmin !important; display: block; }
+  .scan b { font-family: var(--serif); font-size: 3.4vmin; display: block; line-height: 1; }
+  .scan span { font-size: max(11px, 1.6vmin); color: var(--muted); }
+
+  .main { display: grid; grid-template-columns: 1.05fr 1fr; gap: 3vmin; min-height: 0; }
+  .panel { border-radius: 3vmin; padding: 3.2vmin; min-height: 0; display: flex; flex-direction: column; }
+  .now { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); align-items: center; justify-content: center; text-align: center; position: relative; overflow: hidden; }
+  .label { font-size: max(12px, 2vmin); letter-spacing: .26em; text-transform: uppercase; font-weight: 600; color: var(--mist); }
+  .now .big { font-family: var(--serif); font-weight: 700; font-size: 30vmin; line-height: .9; color: #fff; margin: 1vmin 0 1.4vmin; font-variant-numeric: lining-nums; }
+  .now .big.two { font-size: 18vmin; }
+  .now .sub { font-size: max(13px, 2.4vmin); color: var(--ivory); opacity: .85; }
+  .now .idle { font-family: var(--serif); font-size: 7vmin; color: #fff; margin: 2vmin 0 1vmin; line-height: 1.05; }
+  .shimmer { position: absolute; left: 0; right: 0; bottom: 0; height: .8vmin; background: rgba(255,255,255,.08); overflow: hidden; }
+  .shimmer i { position: absolute; top: 0; bottom: 0; width: 30%; background: var(--sage); animation: run 2.2s ease-in-out infinite; }
+  @keyframes run { from { left: -30%; } to { left: 100%; } }
+
+  .ready { background: var(--paper); color: var(--navy-ink); }
+  .ready .label { color: var(--sage-deep); }
+  .ready h2 { font-family: var(--serif); font-weight: 600; font-size: 5vmin; margin: .6vmin 0 2vmin; line-height: 1; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.8vmin; align-content: start; flex: 1; min-height: 0; overflow: hidden; }
+  .tile { border-radius: 1.8vmin; background: #eef1ea; border: 1px solid #dfe4d6; display: grid; place-items: center; padding: 1.6vmin 0;
+          font-family: var(--serif); font-weight: 700; font-size: 8.6vmin; line-height: 1; color: var(--navy-ink); }
+  .tile.new { background: var(--navy); color: #fff; border-color: var(--navy); animation: pop .7s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .empty { color: var(--muted); font-size: max(13px, 2.4vmin); margin: auto 0; text-align: center; line-height: 1.5; }
+
+  .bottom { display: flex; align-items: center; gap: 3vmin; font-size: max(13px, 2.4vmin); color: var(--ivory); }
+  .next { display: flex; align-items: center; gap: 1.4vmin; flex-wrap: wrap; flex: 1; min-width: 0; }
+  .next .n { font-family: var(--serif); font-weight: 600; font-size: 4vmin; background: rgba(255,255,255,.1); border-radius: 99px; padding: .3vmin 2vmin; color: #fff; }
+  .wait { white-space: nowrap; color: var(--mist); }
+  .wait b { color: #fff; }
+
+  .banner { position: fixed; left: 50%; top: 2vmin; transform: translateX(-50%); background: #f4e3c4; color: #5a3d0d; font-weight: 600;
+            padding: 1.4vmin 3vmin; border-radius: 99px; font-size: max(13px, 2.2vmin); box-shadow: 0 10px 30px #0006; z-index: 3; }
+  .fs { position: fixed; left: 50%; top: 1.6vmin; transform: translateX(-50%); z-index: 3; font-size: 13px; min-height: 40px; padding: 8px 14px; transition: opacity .4s; }
+  .fs.idle { opacity: 0; pointer-events: none; }
+  [hidden] { display: none !important; }
+
+  @media (orientation: portrait) {
+    .main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .now .big { font-size: 24vmin; }
+    .tiles { grid-template-columns: repeat(4, 1fr); }
+    .tile { font-size: 9vmin; }
+    .top .names { font-size: 6vmin; }
+  }
+</style>
+</head>
+<body class="navy-texture">
+<div class="screen">
+  <header class="top">
+    <img src="../assets/monogram.webp" alt="" width="458" height="404">
+    <div><div class="kicker">Photo booth</div><div class="names" id="names"></div></div>
+    <div class="spacer"></div>
+    <div class="scan"><canvas id="qr" width="260" height="260"></canvas><div><b>Scan to print</b><span>your own photo</span></div></div>
+  </header>
+
+  <main class="main">
+    <section class="panel now" aria-live="polite">
+      <div class="label">Now printing</div>
+      <div id="nowBox"></div>
+      <div class="shimmer" id="shimmer" hidden><i></i></div>
+    </section>
+    <section class="panel ready" aria-live="polite">
+      <div class="label">Ready for pickup</div>
+      <h2>Match your number</h2>
+      <div class="tiles" id="tiles"></div>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <div class="next" id="next"></div>
+    <div class="wait" id="wait"></div>
+  </footer>
+</div>
+<div class="banner" id="banner" hidden></div>
+<button class="btn btn-ghost-light fs" id="fsBtn" type="button">⛶ Full screen</button>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, EVENT_SLUG, BRAND } from "../config.js";
+
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const $ = (id) => document.getElementById(id);
+const param = new URLSearchParams(location.search).get("event");
+const slug = (param || EVENT_SLUG || "").toLowerCase();
+const guestLink = new URL("../" + (param && param !== EVENT_SLUG ? `?event=${encodeURIComponent(param)}` : ""), location.href).href;
+const mins = (s) => s < 50 ? "under a minute" : `about ${Math.max(1, Math.round(s / 60))} min`;
+$("names").textContent = BRAND?.names || "";
+
+import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm").then(({ default: QR }) =>
+  QR.toCanvas($("qr"), guestLink, { width: 260, margin: 1, errorCorrectionLevel: "M", color: { dark: "#13263f", light: "#fffdf8" } }));
+
+let seenReady = null;
+let failures = 0;
+
+async function tick() {
+  const { data, error } = await sb.rpc("public_pickup_board", { p_slug: slug });
+  if (error || !data) {
+    failures++;
+    if (failures > 2) showBanner(error ? "Reconnecting…" : "Event not found — check the link");
+    return setTimeout(tick, 6000);
+  }
+  failures = 0;
+  if (!$("names").textContent) $("names").textContent = data.name;
+
+  // Now printing
+  const nowBox = $("nowBox");
+  if (data.printing.length) {
+    const nums = data.printing.map((p) => "#" + p.print_no);
+    nowBox.innerHTML = `<div class="big ${nums.length > 1 ? "two" : ""}">${nums.join(" · ")}</div><div class="sub">Coming out of the printer now</div>`;
+    $("shimmer").hidden = false;
+  } else {
+    nowBox.innerHTML = data.pending
+      ? `<div class="idle">Starting the next print…</div>`
+      : `<div class="idle">Ready when you are</div><div class="sub">Scan the code, pick your photos and send them to the printer.</div>`;
+    $("shimmer").hidden = true;
+  }
+
+  // Ready
+  const ready = data.ready.map((r) => r.print_no);
+  const fresh = seenReady ? ready.filter((n) => !seenReady.has(n)) : [];
+  seenReady = new Set(ready);
+  const tiles = $("tiles");
+  if (ready.length) {
+    tiles.replaceChildren(...ready.slice(0, 12).map((n) => {
+      const d = document.createElement("div");
+      d.className = "tile" + (fresh.includes(n) ? " new" : "");
+      d.textContent = "#" + n;
+      return d;
+    }));
+    // keep only the tiles that fit without being cut off
+    const bottom = tiles.getBoundingClientRect().bottom;
+    while (tiles.children.length > 1 && tiles.lastElementChild.getBoundingClientRect().bottom > bottom + 1) tiles.lastElementChild.remove();
+  } else tiles.innerHTML = `<div class="empty">Finished prints will appear here.<br>Match the number on your phone with your print.</div>`;
+
+  // Next + wait
+  $("next").innerHTML = data.next.length
+    ? `<span>Next up</span>${data.next.map((n) => `<span class="n">#${n}</span>`).join("")}`
+    : "";
+  $("wait").innerHTML = data.pending ? `In line: <b>${data.pending}</b> · wait ${mins(data.wait_seconds)}` : "No line — print yours now!";
+
+  // Banners
+  if (!data.accepting) showBanner("Uploads are closed — thank you for celebrating with us!");
+  else if (data.paused) showBanner("The printer is taking a short break — your place in line is saved");
+  else if (!data.auto_print) showBanner("Printing is switched off at the moment");
+  else if (!data.agents_online && data.pending) showBanner("Printer is reconnecting…");
+  else showBanner("");
+
+  setTimeout(tick, 4000);
+}
+function showBanner(text) { $("banner").textContent = text; $("banner").hidden = !text; }
+
+// Keep the screen awake and offer full screen
+let lock = null;
+async function keepAwake() { try { lock = await navigator.wakeLock?.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => { if (!document.hidden) keepAwake(); });
+keepAwake();
+$("fsBtn").onclick = () => document.documentElement.requestFullscreen?.().catch(() => {});
+document.addEventListener("fullscreenchange", () => { $("fsBtn").hidden = !!document.fullscreenElement; });
+if (!document.documentElement.requestFullscreen) $("fsBtn").hidden = true;
+// the button fades away when the mouse is still, so it never covers the screen
+let idleTimer = 0;
+const wake = () => { $("fsBtn").classList.remove("idle"); clearTimeout(idleTimer); idleTimer = setTimeout(() => $("fsBtn").classList.add("idle"), 4000); };
+addEventListener("pointermove", wake); addEventListener("pointerdown", wake); wake();
+
+tick();
+</script>
+</body>
+</html>

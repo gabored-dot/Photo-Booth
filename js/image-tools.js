@@ -179,11 +179,61 @@ export function defaultLayout(layout) {
   return null; // single without a frame = classic white-border print (fit/fill setting)
 }
 
-function drawCover(ctx, src, x, y, w, h) {
-  const { w: sw, h: sh } = sizeOf(src);
-  const s = Math.max(w / sw, h / sh);
+// Photos are drawn this many px past each frame window on every side. The frame PNG is drawn
+// on top, so the overlap is hidden — and the window is always filled edge to edge, even if
+// the detected window is a few px off (no white slivers inside the frame's rounded corners).
+export const FRAME_BLEED_PX = 10;
+export const MAX_ZOOM = 4;
+
+/**
+ * Source crop for one window, honouring the guest's adjustment.
+ *  adj = { cx, cy, z }: crop centre as a fraction of the photo (0..1) and zoom (1 = just fills).
+ * Pure math, testable. The crop never leaves the photo, so the window is always covered.
+ */
+export function coverCrop(sw, sh, w, h, adj = null) {
+  const z = Math.min(MAX_ZOOM, Math.max(1, Number(adj?.z) || 1));
+  const s = Math.max(w / sw, h / sh) * z;
   const cw = w / s, ch = h / s;
-  ctx.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, x, y, w, h);
+  const cx = (adj?.cx ?? 0.5) * sw, cy = (adj?.cy ?? 0.5) * sh;
+  const sx = Math.min(Math.max(cx - cw / 2, 0), sw - cw);
+  const sy = Math.min(Math.max(cy - ch / 2, 0), sh - ch);
+  return { sx, sy, cw, ch, s, z };
+}
+
+/** Returns the adjustment clamped to what the photo can actually show. */
+export function clampAdjust(sw, sh, w, h, adj) {
+  const { sx, sy, cw, ch, z } = coverCrop(sw, sh, w, h, adj);
+  return { cx: (sx + cw / 2) / sw, cy: (sy + ch / 2) / sh, z };
+}
+
+function drawCover(ctx, src, x, y, w, h, adj = null) {
+  const { w: sw, h: sh } = sizeOf(src);
+  const c = coverCrop(sw, sh, w, h, adj);
+  ctx.drawImage(src, c.sx, c.sy, c.cw, c.ch, x, y, w, h);
+}
+
+/**
+ * Sheet size and photo windows (in sheet px). `windows` is null for the classic
+ * single print without a frame (whole photo with a white border).
+ * `visible` is the window as the guest sees it; `draw` includes the hidden bleed.
+ */
+export function sheetLayout(layout, frame = null) {
+  if (frame) {
+    const portrait = frame.bitmap.height >= frame.bitmap.width;
+    const W = portrait ? PRINT_SHORT : PRINT_LONG, H = portrait ? PRINT_LONG : PRINT_SHORT, B = FRAME_BLEED_PX;
+    return { W, H, framed: true, windows: frame.slots.map((s) => {
+      const v = { x: s.x * W, y: s.y * H, w: s.w * W, h: s.h * H };
+      return { visible: v, draw: { x: v.x - B, y: v.y - B, w: v.w + 2 * B, h: v.h + 2 * B } };
+    }) };
+  }
+  if (layout === "grid") {
+    const W = PRINT_SHORT, H = PRINT_LONG;
+    return { W, H, framed: false, windows: defaultLayout("grid").slots.map((s) => {
+      const v = { x: s.x * W, y: s.y * H, w: s.w * W, h: s.h * H };
+      return { visible: v, draw: v };
+    }) };
+  }
+  return { W: null, H: null, framed: false, windows: null };
 }
 
 function drawPrintNumber(ctx, W, H, no) {
@@ -197,56 +247,65 @@ function drawPrintNumber(ctx, W, H, no) {
   ctx.fillText(text, x + pw / 2, y + ph / 2 + 1);
 }
 
+/** Decodes the sheet's photo blobs once (reuse them while the guest adjusts a print). */
+export async function loadBitmaps(sources) {
+  const out = [];
+  for (const b of sources) out.push(b ? await createImageBitmap(b) : null);
+  return out;
+}
+export function closeBitmaps(list) { for (const b of list || []) b?.close?.(); }
+
 /**
- * Builds the final 4R print sheet.
- *  sources:  JPEG blobs (1 for 'single', 4 for 'grid'); missing ones show as empty windows
- *  frame:    { bitmap, slots } from the admin's PNG, or null for the built-in layout
- * Returns { print: Blob (JPEG, 300 DPI), url, width, height }
+ * Draws a sheet synchronously. `scale` < 1 makes a fast low-res preview (used while dragging).
+ *  adjust: one { cx, cy, z } (or null) per window
  */
-export async function composeSheet(sources, { layout = "single", frame = null, fitMode = "fit", printNo = null,
-                                              showNumber = true, caption = "", quality = 0.92 } = {}) {
-  const bitmaps = [];
-  try {
-    for (const b of sources) bitmaps.push(b ? await createImageBitmap(b) : null);
-    let canvas;
-
-    if (frame) {
-      const portrait = frame.bitmap.height >= frame.bitmap.width;
-      const W = portrait ? PRINT_SHORT : PRINT_LONG, H = portrait ? PRINT_LONG : PRINT_SHORT;
-      const [c, ctx] = makeCanvas(W, H); canvas = c;
-      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
-      frame.slots.forEach((s, i) => {
-        const x = s.x * W, y = s.y * H, w = s.w * W, h = s.h * H;
-        if (bitmaps[i]) drawCover(ctx, bitmaps[i], x, y, w, h);
-        else { ctx.fillStyle = "#e9e2e6"; ctx.fillRect(x, y, w, h); }
-      });
-      ctx.drawImage(frame.bitmap, 0, 0, W, H);
-    } else if (layout === "grid") {
-      const d = defaultLayout("grid");
-      const [c, ctx] = makeCanvas(PRINT_SHORT, PRINT_LONG); canvas = c;
-      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, PRINT_SHORT, PRINT_LONG);
-      d.slots.forEach((s, i) => {
-        const x = s.x * PRINT_SHORT, y = s.y * PRINT_LONG, w = s.w * PRINT_SHORT, h = s.h * PRINT_LONG;
-        if (bitmaps[i]) drawCover(ctx, bitmaps[i], x, y, w, h);
-        else { ctx.fillStyle = "#e9e2e6"; ctx.fillRect(x, y, w, h); }
-      });
-      if (caption) {
-        ctx.fillStyle = "#2a1a26"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.font = "italic 64px 'Instrument Serif', Georgia, serif";
-        ctx.fillText(caption, PRINT_SHORT / 2, PRINT_LONG - 128, PRINT_SHORT - 240);
-        ctx.font = "500 26px Inter, Arial, sans-serif"; ctx.fillStyle = "#76626f";
-        ctx.fillText(new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }), PRINT_SHORT / 2, PRINT_LONG - 70);
-      }
-    } else {
-      canvas = bitmaps[0] ? renderPrintCanvas(bitmaps[0], fitMode) : makeCanvas(PRINT_LONG, PRINT_SHORT)[0];
+export function renderSheet(bitmaps, { layout = "single", frame = null, fitMode = "fit", printNo = null,
+                                       showNumber = true, caption = "", adjust = [] } = {}, scale = 1) {
+  const L = sheetLayout(layout, frame);
+  let canvas;
+  if (L.windows) {
+    const [c, ctx] = makeCanvas(Math.round(L.W * scale), Math.round(L.H * scale)); canvas = c;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, L.W, L.H);
+    L.windows.forEach((win, i) => {
+      const d = win.draw;
+      if (bitmaps[i]) drawCover(ctx, bitmaps[i], d.x, d.y, d.w, d.h, adjust[i]);
+      else { ctx.fillStyle = "#e7e3da"; ctx.fillRect(d.x, d.y, d.w, d.h); }
+    });
+    if (frame) ctx.drawImage(frame.bitmap, 0, 0, L.W, L.H);
+    else if (caption) {
+      ctx.fillStyle = "#2a1a26"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "italic 64px 'Cormorant Garamond', Georgia, serif";
+      ctx.fillText(caption, L.W / 2, L.H - 128, L.W - 240);
+      ctx.font = "500 26px Inter, Arial, sans-serif"; ctx.fillStyle = "#76626f";
+      ctx.fillText(new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }), L.W / 2, L.H - 70);
     }
-
-    if (showNumber && printNo) drawPrintNumber(canvas.getContext("2d"), canvas.width, canvas.height, printNo);
-    const print = await setJpegDpi(await canvasToJpeg(canvas, quality));
-    return { print, url: URL.createObjectURL(print), width: canvas.width, height: canvas.height };
-  } finally {
-    for (const b of bitmaps) b?.close?.();
+    if (showNumber && printNo) drawPrintNumber(ctx, L.W, L.H, printNo);
+  } else {
+    const full = bitmaps[0] ? renderPrintCanvas(bitmaps[0], fitMode) : makeCanvas(PRINT_LONG, PRINT_SHORT)[0];
+    if (showNumber && printNo) drawPrintNumber(full.getContext("2d"), full.width, full.height, printNo);
+    if (scale === 1) canvas = full;
+    else {
+      const [c, ctx] = makeCanvas(Math.round(full.width * scale), Math.round(full.height * scale));
+      ctx.drawImage(full, 0, 0, c.width, c.height); canvas = c;
+    }
   }
+  return canvas;
+}
+
+/**
+ * Builds the final 4R print sheet (JPEG, 300 DPI).
+ *  sources: JPEG blobs (1 for 'single', 4 for 'grid'), or pass `bitmaps` to reuse decoded ones
+ * Returns { print: Blob, url, width, height }
+ */
+export async function composeSheet(sources, opts = {}) {
+  const own = !opts.bitmaps;
+  const bitmaps = opts.bitmaps || await loadBitmaps(sources);
+  try {
+    const canvas = renderSheet(bitmaps, opts, 1);
+    const print = await setJpegDpi(await canvasToJpeg(canvas, opts.quality ?? 0.92));
+    return { print, url: URL.createObjectURL(print), width: canvas.width, height: canvas.height };
+  } finally { if (own) closeBitmaps(bitmaps); }
 }
 
 /**
@@ -255,7 +314,8 @@ export async function composeSheet(sources, { layout = "single", frame = null, f
  */
 export function detectSlots(bitmap) {
   const portrait = bitmap.height >= bitmap.width;
-  const W = portrait ? 300 : 450, H = portrait ? 450 : 300; // 1/4 scale analysis grid
+  // Full print resolution, so the windows are found to the pixel.
+  const W = portrait ? PRINT_SHORT : PRINT_LONG, H = portrait ? PRINT_LONG : PRINT_SHORT;
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const ctx = c.getContext("2d", { alpha: true, willReadFrequently: true });
   ctx.clearRect(0, 0, W, H);
@@ -267,7 +327,7 @@ export function detectSlots(bitmap) {
   for (let start = 0; start < W * H; start++) {
     if (!clear[start] || seen[start]) continue;
     let minX = W, minY = H, maxX = 0, maxY = 0, n = 0;
-    const stack = [start]; seen[start] = 1;
+    const stack = [start]; seen[start] = 1; // eslint-disable-line
     while (stack.length) {
       const p = stack.pop(), x = p % W, y = (p / W) | 0; n++;
       if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;

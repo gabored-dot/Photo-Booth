@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Table card</title>
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/theme.css">
+<style>
+  body { background: #e9e3d6; }
+  .page { max-width: 980px; margin: 0 auto; padding: 28px 18px 40px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+  .preview img { width: 100%; max-width: 520px; display: block; margin: 0 auto; border-radius: 6px; box-shadow: 0 30px 60px -20px #13263f88; background: #fff; }
+  .side { padding: 20px; position: sticky; top: 20px; }
+  .side h1 { font-family: var(--serif); font-weight: 600; font-size: 30px; margin: 4px 0 8px; color: var(--navy-ink); }
+  .side p { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 0 0 14px; }
+  .side .label { font-size: 13px; font-weight: 600; margin: 16px 0 8px; display: block; color: var(--navy-ink); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg button { font: 600 14px var(--sans); padding: 10px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; cursor: pointer; color: var(--ink); }
+  .seg button[aria-pressed=true] { border-color: var(--navy); background: #eef2f6; }
+  .side .btn { width: 100%; margin-top: 10px; }
+  .side small { display: block; margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.45; word-break: break-all; }
+  .kicker { color: var(--sage-deep); }
+  #printArea { display: none; }
+  @media (max-width: 760px) { .page { grid-template-columns: 1fr; } .side { position: static; } }
+  @media print {
+    @page { size: var(--pw, 4in) var(--ph, 6in); margin: 0; }
+    body { background: #fff; }
+    .page { display: none; }
+    #printArea { display: block; }
+    #printArea img { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  }
+</style>
+<style id="pageSize">@media print { @page { size: 4in 6in; margin: 0; } }</style>
+</head>
+<body>
+<div class="page">
+  <div class="preview"><img id="out" alt="Table card preview"></div>
+  <aside class="card side">
+    <div class="kicker">Table card</div>
+    <h1>Print the QR card</h1>
+    <p>Put one on each table. Guests scan it, pick their photos and collect their print at the photo table.</p>
+    <span class="label">Size</span>
+    <div class="seg" id="size">
+      <button type="button" data-size="4x6" aria-pressed="true">4 × 6 in</button>
+      <button type="button" data-size="5x7" aria-pressed="false">5 × 7 in</button>
+    </div>
+    <button class="btn btn-primary" id="dl" type="button">⬇ Download PNG</button>
+    <button class="btn btn-soft" id="pr" type="button">🖨 Print</button>
+    <small>The QR code opens:<br><span id="link"></span></small>
+  </aside>
+</div>
+<div id="printArea"><img id="printImg" alt=""></div>
+
+<script type="module">
+import { EVENT_SLUG, BRAND } from "../config.js";
+const $ = (id) => document.getElementById(id);
+const param = new URLSearchParams(location.search).get("event");
+const guestLink = new URL("../" + (param && param !== EVENT_SLUG ? `?event=${encodeURIComponent(param)}` : ""), location.href).href;
+$("link").textContent = guestLink;
+
+const SIZES = { "4x6": [1200, 1800, "4in", "6in"], "5x7": [1500, 2100, "5in", "7in"] };
+let size = "4x6", blobUrl = null;
+
+const { default: QR } = await import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm");
+const mono = new Image(); mono.src = "../assets/monogram.png"; await mono.decode();
+await Promise.all([
+  document.fonts.load('600 120px "Cormorant Garamond"'), document.fonts.load('italic 500 60px "Cormorant Garamond"'),
+  document.fonts.load('600 40px "Inter"'), document.fonts.load('500 40px "Inter"'),
+]).catch(() => {});
+
+function spaced(ctx, text, x, y, spacing) {
+  if ("letterSpacing" in ctx) { ctx.letterSpacing = spacing + "px"; ctx.fillText(text, x, y); ctx.letterSpacing = "0px"; return; }
+  ctx.fillText(text.split("").join(" "), x, y);
+}
+
+async function draw() {
+  const [W, H] = SIZES[size];
+  const k = W / 1200; // all positions are designed for 1200 px wide
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d");
+
+  // navy background with soft light from the top and the frame's fine dot texture
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#284e7a"); g.addColorStop(1, "#1b365a");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const r = ctx.createRadialGradient(W / 2, 0, 0, W / 2, 0, H * .7); r.addColorStop(0, "rgba(255,255,255,.08)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(255,255,255,.045)";
+  for (let y = 4; y < H; y += 14 * k) for (let x = 4; x < W; x += 14 * k) { ctx.beginPath(); ctx.arc(x, y, 1.6 * k, 0, 7); ctx.fill(); }
+
+  // thin inset border
+  ctx.strokeStyle = "rgba(163,170,134,.55)"; ctx.lineWidth = 3 * k;
+  ctx.strokeRect(46 * k, 46 * k, W - 92 * k, H - 92 * k);
+
+  // monogram
+  const mw = 470 * k, mh = mw * mono.height / mono.width;
+  ctx.drawImage(mono, (W - mw) / 2, 90 * k, mw, mh);
+  let y = 90 * k + mh + 40 * k;
+
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#a3aa86"; ctx.font = `600 ${30 * k}px Inter`;
+  spaced(ctx, "PHOTO BOOTH", W / 2, y, 9 * k);
+  y += 96 * k;
+  ctx.fillStyle = "#ffffff"; ctx.font = `600 ${96 * k}px "Cormorant Garamond"`;
+  ctx.fillText("Print your moment", W / 2, y);
+  y += 70 * k;
+
+  // QR on an ivory card
+  const qs = (size === "5x7" ? 560 : 470) * k, pad = 34 * k, cardW = qs + pad * 2, cardH = qs + pad * 2 + 58 * k;
+  const cx = (W - cardW) / 2;
+  ctx.fillStyle = "#fffdf8"; ctx.beginPath(); ctx.roundRect(cx, y, cardW, cardH, 30 * k); ctx.fill();
+  const qc = document.createElement("canvas");
+  await QR.toCanvas(qc, guestLink, { width: Math.round(qs), margin: 0, errorCorrectionLevel: "M", color: { dark: "#13263f", light: "#fffdf8" } });
+  ctx.drawImage(qc, cx + pad, y + pad, qs, qs);
+  ctx.fillStyle = "#7d8664"; ctx.font = `600 ${26 * k}px Inter`;
+  spaced(ctx, "SCAN WITH YOUR CAMERA", W / 2, y + pad + qs + 44 * k, 5 * k);
+  y += cardH + 70 * k;
+
+  // three steps
+  const steps = [["1", "Scan", "the code"], ["2", "Pick", "1 photo or 4"], ["3", "Collect", "your print #"]];
+  const colW = (W - 160 * k) / 3;
+  steps.forEach(([n, a, b], i) => {
+    const x = 80 * k + colW * i + colW / 2;
+    ctx.fillStyle = "#a3aa86"; ctx.beginPath(); ctx.arc(x, y, 30 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = "#13263f"; ctx.font = `700 ${30 * k}px Inter`; ctx.textBaseline = "middle"; ctx.fillText(n, x, y + 1);
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#ffffff"; ctx.font = `600 ${52 * k}px "Cormorant Garamond"`; ctx.fillText(a, x, y + 92 * k);
+    ctx.fillStyle = "#b8cdd6"; ctx.font = `500 ${27 * k}px Inter`; ctx.fillText(b, x, y + 132 * k);
+  });
+
+  // footer
+  const foot = [BRAND?.names, BRAND?.date].filter(Boolean).join("  ·  ");
+  if (foot) { ctx.fillStyle = "#a3aa86"; ctx.font = `italic 500 ${38 * k}px "Cormorant Garamond"`; ctx.fillText(foot, W / 2, H - 92 * k); }
+
+  const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+  if (blobUrl) URL.revokeObjectURL(blobUrl);
+  blobUrl = URL.createObjectURL(blob);
+  $("out").src = blobUrl; $("printImg").src = blobUrl;
+  $("pageSize").textContent = `@media print { @page { size: ${SIZES[size][2]} ${SIZES[size][3]}; margin: 0; } }`;
+}
+
+$("size").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  size = b.dataset.size;
+  for (const x of $("size").children) x.setAttribute("aria-pressed", String(x === b));
+  draw();
+});
+$("dl").onclick = () => { const a = document.createElement("a"); a.href = blobUrl; a.download = `table-card-${size}.png`; a.click(); };
+$("pr").onclick = () => window.print();
+await draw();
+</script>
+</body>
+</html>

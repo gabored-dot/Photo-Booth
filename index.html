@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#284e7a">
+<title>Photo Booth</title>
+<link rel="icon" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/theme.css">
+<style>
+  body { background: var(--navy-deep); }
+  .hero { text-align: center; padding: calc(26px + env(safe-area-inset-top)) 20px 64px; }
+  .hero img.mono { width: min(210px, 54vw); height: auto; display: block; margin: 0 auto 6px; filter: drop-shadow(0 6px 18px rgba(0,0,0,.25)); }
+  .hero .kicker { color: var(--mist); }
+  .hero h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(34px, 9vw, 44px); line-height: 1.02; margin: 8px 0 4px; color: #fff; }
+  .hero .date { font-family: var(--serif); font-style: italic; font-size: 18px; color: var(--sage); margin: 0; }
+  .steps { display: flex; justify-content: center; gap: 6px; margin: 18px auto 0; max-width: 420px; flex-wrap: wrap; }
+  .steps span { font-size: 12.5px; color: var(--ivory); background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.16);
+                border-radius: 99px; padding: 6px 10px 6px 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .steps b { width: 20px; height: 20px; border-radius: 50%; background: var(--sage); color: var(--navy-ink); font-size: 11px;
+             display: grid; place-items: center; }
+
+  .body { background: var(--ivory); border-radius: 26px 26px 0 0; margin-top: -36px; position: relative;
+          min-height: 60vh; padding: 22px 16px calc(120px + env(safe-area-inset-bottom)); }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  .card { padding: 18px; margin-bottom: 14px; }
+  h2 { font-family: var(--serif); font-weight: 600; font-size: 26px; margin: 4px 2px 12px; color: var(--navy-ink); }
+  .label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--navy-ink); }
+  .label small { font-weight: 400; color: var(--muted); }
+  input[type=text] { width: 100%; font: 16px var(--sans); padding: 13px 14px; border: 1.5px solid var(--line); border-radius: 12px;
+                     background: #fff; color: var(--ink); }
+  input[type=text]:focus { outline: none; border-color: var(--sage); box-shadow: 0 0 0 3px rgba(163,170,134,.25); }
+  input[type=file] { display: none; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .seg button { appearance: none; font: inherit; border: 1.5px solid var(--line); background: #fff; border-radius: 14px; padding: 14px 10px 12px;
+                cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 7px; color: var(--ink); transition: .15s; }
+  .seg button[aria-pressed=true] { border-color: var(--navy); background: #eef2f6; box-shadow: inset 0 0 0 1px var(--navy); }
+  .seg b { font-size: 14px; } .seg small { color: var(--muted); font-size: 12px; }
+  .mini { width: 34px; height: 50px; border: 2px solid var(--navy); border-radius: 4px; padding: 4px; display: grid; gap: 3px; }
+  .mini i { background: var(--sage); border-radius: 2px; }
+  .mini.g { grid-template-columns: 1fr 1fr; }
+
+  .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pick .btn { flex-direction: column; min-height: 84px; font-size: 14.5px; gap: 6px; }
+  .pick .btn svg { width: 26px; height: 26px; }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 12px 2px 0; text-align: center; line-height: 1.45; }
+
+  .sheets { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+  .sheets:empty { display: none; }
+  .sheet { appearance: none; width: 100%; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+  .paper { background: #fff; border-radius: 6px; box-shadow: 0 1px 2px #0001, 0 10px 22px -10px #13263f66; overflow: hidden;
+           aspect-ratio: 2/3; display: grid; place-items: center; }
+  .paper.land { aspect-ratio: 3/2; }
+  .paper img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .spin { width: 26px; height: 26px; border: 3px solid #e3dccd; border-top-color: var(--navy); border-radius: 50%; animation: sp .8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
+  .badge { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge.ok { color: var(--ok); } .badge.err { color: var(--err); } .badge.warn { color: var(--warn); }
+  .chip { border: 0; background: #ece5d6; border-radius: 99px; padding: 6px 10px; font: 600 12px var(--sans); cursor: pointer; color: var(--navy-ink); flex: none; }
+
+  .msg { border-radius: 14px; padding: 13px 15px; font-size: 14px; line-height: 1.45; margin-bottom: 14px; display: none; }
+  .msg.show { display: block; }
+  .msg.info { background: #ece5d6; } .msg.ok { background: #e3efe6; color: #23472f; } .msg.err { background: #f6e2dc; color: #6f2618; }
+
+  /* Tickets: the guest's sent prints with live status */
+  .tickets { display: grid; gap: 12px; margin-bottom: 18px; }
+  .ticket { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; padding: 12px 14px 12px 12px;
+            background: var(--paper); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+  .ticket::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--sage); }
+  .ticket.ready::before { background: var(--ok); } .ticket.printing::before { background: var(--navy); } .ticket.problem::before { background: var(--err); }
+  .ticket .th { width: 64px; height: 86px; border-radius: 4px; object-fit: cover; background: #e9e3d6; box-shadow: 0 1px 3px #0002; }
+  .ticket .no { font-family: var(--serif); font-weight: 700; font-size: 38px; line-height: 1; color: var(--navy-ink); }
+  .ticket .no small { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 4px; }
+  .ticket .st { font-size: 13.5px; line-height: 1.4; margin-top: 6px; color: var(--ink); }
+  .ticket .st b { color: var(--navy-ink); }
+  .ticket.ready .st b { color: var(--ok); }
+  .bar { height: 5px; background: #ebe4d6; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--navy); border-radius: 99px; transition: width .6s ease; }
+  .ticket.ready .bar i { background: var(--ok); }
+  .pulse { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .ticket .save { align-self: start; }
+
+  /* Sticky send bar */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+          background: linear-gradient(180deg, rgba(247,242,232,0), var(--ivory) 30%); z-index: 5; }
+  .dock .wrap { display: grid; gap: 8px; }
+  .dock .btn { min-height: 56px; font-size: 16px; box-shadow: 0 10px 24px -10px #13263f99; }
+  .progress { height: 6px; background: #e5ddcd; border-radius: 99px; overflow: hidden; display: none; }
+  .progress > i { display: block; height: 100%; width: 0; background: var(--sage-deep); transition: width .25s; }
+
+  .cta { text-align: center; padding: 22px 18px; margin-top: 26px; border-radius: var(--radius); }
+  .cta h3 { font-family: var(--serif); font-weight: 600; font-size: 24px; margin: 6px 0 6px; color: #fff; }
+  .cta p { margin: 0 0 14px; font-size: 14px; color: var(--mist); line-height: 1.45; }
+  .foot { text-align: center; font-size: 12px; color: var(--muted); margin-top: 18px; }
+  .closed { text-align: center; padding: 30px 10px; color: var(--muted); font-size: 15px; line-height: 1.5; }
+
+  /* Preview + adjust dialog */
+  dialog { border: 0; padding: 0; background: #0f1d31; max-width: 100vw; max-height: 100vh; width: 100%; height: 100%; }
+  dialog::backdrop { background: rgba(14, 26, 44, .92); }
+  .viewer { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+            padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); color: var(--ivory); }
+  .stage { position: relative; display: grid; place-items: center; max-width: 100%; }
+  .stage img, .stage canvas { max-width: min(100%, 460px); max-height: calc(100vh - 260px); width: auto; height: auto; border-radius: 6px;
+                              box-shadow: 0 24px 60px #000a; background: #fff; display: block; -webkit-touch-callout: default; }
+  .stage canvas { touch-action: none; cursor: grab; }
+  .viewer .cap { font-size: 14px; text-align: center; color: var(--ivory); min-height: 20px; }
+  .viewer .row { display: flex; gap: 10px; width: 100%; max-width: 420px; }
+  .viewer .row .btn { flex: 1; }
+  .viewer .tip { color: #b6c1cf; font-size: 12.5px; text-align: center; max-width: 380px; margin: 0; line-height: 1.45; }
+  .zoom { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px; color: var(--mist); font-size: 13px; }
+  .zoom input { flex: 1; accent-color: var(--sage); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="hero navy-texture">
+  <img class="mono" src="assets/monogram.webp" alt="" width="458" height="404">
+  <div class="kicker">Photo booth</div>
+  <h1 id="eventName">&nbsp;</h1>
+  <p class="date" id="eventDate" hidden></p>
+  <div class="steps" aria-label="How it works">
+    <span><b>1</b>Choose</span><span><b>2</b>Preview</span><span><b>3</b>Collect</span>
+  </div>
+</header>
+
+<div class="body">
+  <div class="wrap">
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+
+    <section id="ticketsBox" hidden>
+      <h2>Your prints</h2>
+      <div class="tickets" id="tickets"></div>
+    </section>
+
+    <section id="uploader" hidden>
+      <h2 id="makeTitle">Make your print</h2>
+      <div class="card">
+        <label class="label" for="guestName">Your name <small>(optional)</small></label>
+        <input id="guestName" type="text" maxlength="80" autocomplete="name" placeholder="e.g. Tita Marites">
+      </div>
+
+      <div class="card" id="layoutCard">
+        <span class="label">Print style</span>
+        <div class="seg" role="group" aria-label="Print style">
+          <button type="button" data-layout="single" aria-pressed="true"><span class="mini"><i></i></span><b>1 photo</b><small>One big photo</small></button>
+          <button type="button" data-layout="grid" aria-pressed="false"><span class="mini g"><i></i><i></i><i></i><i></i></span><b>4-photo grid</b><small>Photo-booth strip</small></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="pick">
+          <button class="btn btn-primary" id="pickCamera" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            Take a photo</button>
+          <button class="btn btn-soft" id="pickLibrary" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+            Choose photos</button>
+        </div>
+        <input id="fileLibrary" type="file" accept="image/*" multiple>
+        <input id="fileCamera" type="file" accept="image/*" capture="environment">
+        <p class="hint" id="limitHint"></p>
+        <div class="sheets" id="sheets"></div>
+        <p class="hint" id="tapHint" hidden>Tap a print to move or zoom your photo, or save it.</p>
+      </div>
+    </section>
+
+    <div id="closed" class="closed" hidden></div>
+
+    <aside class="cta navy-texture" id="cta" hidden>
+      <div class="kicker" style="color:var(--sage)">Photo booth</div>
+      <h3 id="ctaTitle"></h3>
+      <p id="ctaText"></p>
+      <a class="btn btn-sage" id="ctaBtn" target="_blank" rel="noopener"></a>
+    </aside>
+    <p class="foot">Prints come out at the photo table. Show your number to pick yours up.</p>
+  </div>
+</div>
+
+<div class="dock" id="dock" hidden>
+  <div class="wrap">
+    <div class="progress" id="progress"><i></i></div>
+    <button class="btn btn-primary btn-block" id="uploadBtn" type="button" disabled>Send to printer</button>
+  </div>
+</div>
+
+<dialog id="viewer" aria-label="Print preview">
+  <div class="viewer">
+    <div class="stage"><img id="viewImg" alt="Your print"><canvas id="adjCanvas" hidden aria-label="Drag to move your photo"></canvas></div>
+    <div class="cap" id="viewCap"></div>
+
+    <div id="viewMain" class="row" style="flex-direction:column">
+      <div class="row">
+        <button class="btn btn-sage" id="viewAdjust" type="button">Move / zoom photo</button>
+        <button class="btn btn-ghost-light" id="viewSave" type="button">⬇ Save</button>
+      </div>
+      <div class="row">
+        <button class="btn btn-ghost-light" id="viewRemove" type="button">Remove</button>
+        <button class="btn btn-ghost-light" id="viewClose" type="button">Close</button>
+      </div>
+      <p class="tip" id="saveTip">iPhone: tap Save, then <b>Save Image</b>. You can also press and hold the picture.</p>
+    </div>
+
+    <div id="viewAdj" class="row" style="flex-direction:column" hidden>
+      <p class="tip">Drag a photo to move it. Pinch or use the slider to zoom. Tap another photo to adjust it.</p>
+      <label class="zoom">Zoom <input id="zoom" type="range" min="1" max="3" step="0.01" value="1"></label>
+      <div class="row">
+        <button class="btn btn-ghost-light" id="adjReset" type="button">Reset</button>
+        <button class="btn btn-sage" id="adjDone" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, EVENT_SLUG, BRAND, CTA } from "./config.js";
+import { prepareSource, composeSheet, loadFrame, saveToPhone, sheetLayout, renderSheet, loadBitmaps, closeBitmaps,
+         coverCrop, clampAdjust } from "./js/image-tools.js";
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const $ = (id) => document.getElementById(id);
+const slug = ((new URLSearchParams(location.search).get("event")) || EVENT_SLUG || "").toLowerCase();
+const FRAME_BUCKET = "wedding-frames";
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode / full */ } },
+};
+
+function guestId() {
+  let id = null;
+  try { id = localStorage.getItem("wp_guest_id"); } catch {}
+  if (!id) { id = crypto.randomUUID(); try { localStorage.setItem("wp_guest_id", id); } catch {} }
+  return id;
+}
+const GUEST = guestId();
+try { $("guestName").value = localStorage.getItem("wp_guest_name") || ""; } catch {}
+$("guestName").addEventListener("change", (e) => { try { localStorage.setItem("wp_guest_name", e.target.value.trim()); } catch {} });
+
+// ------------------------------------------------------------------ brand + CTA
+if (BRAND?.date) { $("eventDate").textContent = BRAND.date; $("eventDate").hidden = false; }
+$("eventName").textContent = BRAND?.names || "Wedding Photos";
+if (CTA?.link) {
+  $("ctaTitle").textContent = CTA.title; $("ctaText").textContent = CTA.text;
+  $("ctaBtn").textContent = CTA.button; $("ctaBtn").href = CTA.link; $("cta").hidden = false;
+}
+
+let event = null;
+const frames = { single: null, grid: null };
+let layout = "single";
+// sheet: { id, layout, sources: [Blob], adjust: [{cx,cy,z}], state, label, preview, printNo, photoId }
+let sheets = [];
+let busy = false;
+let viewing = null;
+
+function showMsg(kind, text) { const m = $("msg"); m.className = `msg show ${kind}`; m.textContent = text; }
+function hideMsg() { $("msg").className = "msg"; }
+const need = (s) => (s.layout === "grid" ? 4 : 1);
+const complete = (s) => s.sources.length === need(s);
+
+async function loadEvent() {
+  if (!slug) return closed("This link is missing the event code. Please scan the QR code again.");
+  const { data, error } = await supabase.rpc("public_event_info", { p_slug: slug, p_guest_id: GUEST });
+  if (error || !data?.length) return closed("We couldn't find this event. Please scan the QR code again.");
+  event = data[0];
+  $("eventName").textContent = BRAND?.names || event.name;
+  document.title = `${event.name} · Photo booth`;
+  renderTickets(); pollTickets();
+  if (!event.accepting_uploads) return closed("Photo uploads are closed now. Thank you for celebrating with us!");
+
+  const allowed = event.allowed_layouts || "both";
+  layout = allowed === "grid" ? "grid" : "single";
+  $("layoutCard").hidden = allowed !== "both";
+  setLayout(layout);
+
+  const publicUrl = (p) => `${SUPABASE_URL}/storage/v1/object/public/${FRAME_BUCKET}/${p.split("/").map(encodeURIComponent).join("/")}`;
+  await Promise.all(["single", "grid"].map(async (k) => {
+    const path = event[`frame_${k}_path`], slots = event[`frame_${k}_slots`];
+    if (path && Array.isArray(slots) && slots.length === (k === "grid" ? 4 : 1)) {
+      try { frames[k] = { bitmap: await loadFrame(publicUrl(path)), slots }; } catch (e) { console.warn("frame", k, e); }
+    }
+  }));
+  $("uploader").hidden = false;
+  render();
+}
+function closed(text) { $("uploader").hidden = true; $("dock").hidden = true; $("closed").hidden = false; $("closed").textContent = text; }
+
+function setLayout(l) {
+  layout = l;
+  for (const b of document.querySelectorAll(".seg button")) b.setAttribute("aria-pressed", String(b.dataset.layout === l));
+  render();
+}
+document.querySelector(".seg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !busy) setLayout(b.dataset.layout); });
+
+const composeOpts = (s, printNo) => ({
+  layout: s.layout, frame: frames[s.layout], fitMode: event.fit_mode, printNo,
+  showNumber: event.show_print_number !== false, caption: event.name, adjust: s.adjust || [],
+});
+async function compose(s, printNo = null) {
+  const out = await composeSheet(s.sources, composeOpts(s, printNo));
+  if (s.preview?.url) URL.revokeObjectURL(s.preview.url);
+  s.preview = out;
+  return out;
+}
+
+function statusOf(s) {
+  if (s.state === "building") return ["", "Making your print…"];
+  if (s.state === "error") return ["err", s.label];
+  if (s.state === "uploading") return ["warn", "Sending…"];
+  if (!complete(s)) return ["warn", `Add ${need(s) - s.sources.length} more`];
+  return ["ok", "Ready to send"];
+}
+
+function render() {
+  if (!event) return;
+  const pending = sheets.filter((s) => s.state !== "done");
+  const ready = pending.filter((s) => complete(s) && s.state === "ready").length;
+  const waiting = pending.filter((s) => !complete(s) && s.state === "ready").length;
+  $("limitHint").textContent = layout === "grid"
+    ? `Pick 4 photos for each grid · ${event.photos_remaining} print${event.photos_remaining === 1 ? "" : "s"} left on this phone`
+    : `Up to ${event.max_files_per_upload} at a time · ${event.photos_remaining} print${event.photos_remaining === 1 ? "" : "s"} left on this phone`;
+  $("tapHint").hidden = !pending.some((s) => s.preview);
+  $("dock").hidden = !pending.length;
+  $("uploadBtn").disabled = busy || ready === 0 || waiting > 0;
+  $("uploadBtn").textContent = busy ? "Sending…" : waiting ? "Add the rest of your 4 photos" :
+    ready ? `Send ${ready} print${ready > 1 ? "s" : ""} to the printer` : "Send to printer";
+
+  $("sheets").replaceChildren(...pending.map((s) => {
+    const el = document.createElement("div");
+    const btn = document.createElement("button");
+    btn.className = "sheet"; btn.type = "button"; btn.setAttribute("aria-label", "Open print preview");
+    const paper = document.createElement("div");
+    paper.className = "paper" + (s.preview && s.preview.width > s.preview.height ? " land" : "");
+    if (s.preview && s.state !== "building") { const img = document.createElement("img"); img.src = s.preview.url; img.alt = "Print preview"; paper.append(img); }
+    else { const sp = document.createElement("span"); sp.className = "spin"; paper.append(sp); }
+    btn.append(paper);
+    btn.onclick = () => s.preview && s.state !== "building" && openViewer(s);
+    const meta = document.createElement("div"); meta.className = "meta";
+    const [cls, text] = statusOf(s);
+    const badge = document.createElement("span"); badge.className = `badge ${cls}`; badge.textContent = text;
+    meta.append(badge);
+    if (s.preview && s.state === "ready" && complete(s) && hasWindows(s)) {
+      const adj = document.createElement("button"); adj.className = "chip"; adj.type = "button"; adj.textContent = "Adjust";
+      adj.onclick = (e) => { e.stopPropagation(); openViewer(s, true); };
+      meta.append(adj);
+    }
+    el.append(btn, meta);
+    return el;
+  }));
+}
+
+async function addFiles(fileList) {
+  hideMsg();
+  const files = [...fileList];
+  const pendingSheets = () => sheets.filter((s) => s.state !== "done");
+  const maxSheets = Math.min(event.max_files_per_upload, event.photos_remaining);
+  let skipped = 0;
+  for (const file of files) {
+    let target = layout === "grid" ? pendingSheets().find((s) => s.layout === "grid" && s.sources.length < 4 && s.state === "ready") : null;
+    if (!target) {
+      if (pendingSheets().length >= maxSheets) { skipped++; continue; }
+      target = { id: crypto.randomUUID(), layout, sources: [], adjust: [], state: "building", label: "" };
+      sheets.push(target);
+    }
+    target.state = "building"; render();
+    try {
+      const src = await prepareSource(file, { maxBytes: event.max_file_size_mb * 1048576 });
+      target.sources.push(src.web);
+      await compose(target);
+      target.state = "ready";
+    } catch (e) {
+      if (!target.sources.length) sheets = sheets.filter((s) => s !== target);
+      else target.state = "ready";
+      showMsg("err", `${file.name || "A photo"}: ${e.message}`);
+    }
+    render();
+  }
+  if (skipped) showMsg("info", maxSheets
+    ? `${skipped} photo${skipped > 1 ? "s were" : " was"} not added — up to ${maxSheets} print${maxSheets > 1 ? "s" : ""} at a time.`
+    : "You've reached the print limit for this phone. Thank you!");
+}
+
+// ------------------------------------------------------------------ preview, save, adjust
+const hasWindows = (s) => !!sheetLayout(s.layout, frames[s.layout]).windows;
+
+function openViewer(s, adjustNow = false) {
+  viewing = s;
+  $("viewImg").src = s.preview.url;
+  $("viewCap").textContent = complete(s) ? "This is exactly how your print will look." : `Add ${need(s) - s.sources.length} more photo(s) to finish this grid.`;
+  $("viewAdjust").hidden = !hasWindows(s) || s.state !== "ready" || !s.sources.length;
+  $("viewRemove").hidden = busy || s.state === "uploading";
+  showAdjustUI(false);
+  $("viewer").showModal();
+  if (adjustNow) startAdjust();
+}
+$("viewClose").onclick = () => $("viewer").close();
+$("viewer").addEventListener("close", () => { if (adj) endAdjust(false); });
+$("viewer").addEventListener("click", (e) => { if (e.target.classList.contains("viewer") && !adj) $("viewer").close(); });
+$("viewRemove").onclick = () => { if (!viewing) return; sheets = sheets.filter((s) => s !== viewing); $("viewer").close(); render(); };
+$("viewSave").onclick = () => viewing && doSave(viewing.preview.print, viewing.printNo);
+$("viewAdjust").onclick = () => startAdjust();
+
+async function doSave(blob, printNo) {
+  const name = `${(event?.name || "wedding").replace(/[^\w-]+/g, "-").toLowerCase()}-print${printNo ? "-" + printNo : ""}.jpg`;
+  try {
+    const how = await saveToPhone(blob, name);
+    if (how === "downloaded") showMsg("ok", "Saved! On iPhone, if nothing appears, press and hold the picture and choose Save to Photos.");
+  } catch { showMsg("info", "Press and hold the picture, then choose Save to Photos / Download image."); }
+}
+
+function showAdjustUI(on) {
+  $("viewImg").hidden = on; $("adjCanvas").hidden = !on;
+  $("viewMain").hidden = on; $("viewAdj").hidden = !on;
+  $("viewCap").textContent = on ? "" : $("viewCap").textContent;
+}
+
+// adj = { s, bitmaps, L, sel, scale, pointers: Map, pinch }
+let adj = null;
+const PREVIEW_SCALE = 0.5;
+
+async function startAdjust() {
+  const s = viewing;
+  if (!s || adj) return;
+  const L = sheetLayout(s.layout, frames[s.layout]);
+  if (!L.windows) return;
+  s.adjust ||= [];
+  adj = { s, L, bitmaps: await loadBitmaps(s.sources), sel: 0, scale: PREVIEW_SCALE, pointers: new Map(), pinch: null, raf: 0,
+          before: JSON.stringify(s.adjust) };
+  const c = $("adjCanvas");
+  c.width = Math.round(L.W * adj.scale); c.height = Math.round(L.H * adj.scale);
+  showAdjustUI(true); syncZoom(); drawAdjust();
+}
+
+function drawAdjust() {
+  if (!adj || adj.raf) return;
+  adj.raf = requestAnimationFrame(() => {
+    if (!adj) return;
+    adj.raf = 0;
+    const { s, L, bitmaps, scale } = adj;
+    const tmp = renderSheet(bitmaps, composeOpts(s, null), scale);
+    const ctx = $("adjCanvas").getContext("2d");
+    ctx.drawImage(tmp, 0, 0);
+    const v = L.windows[adj.sel]?.visible;
+    if (v && L.windows.length > 1) {
+      ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = "#a3aa86"; ctx.setLineDash([10, 6]);
+      ctx.strokeRect(v.x * scale + 2, v.y * scale + 2, v.w * scale - 4, v.h * scale - 4); ctx.restore();
+    }
+  });
+}
+
+function sheetPoint(e) {
+  const r = $("adjCanvas").getBoundingClientRect();
+  const f = adj.L.W / r.width;
+  return { x: (e.clientX - r.left) * f, y: (e.clientY - r.top) * f, f };
+}
+function windowAt(p) {
+  return adj.L.windows.findIndex(({ visible: v }) => p.x >= v.x && p.x <= v.x + v.w && p.y >= v.y && p.y <= v.y + v.h);
+}
+function syncZoom() { $("zoom").value = String(adj?.s.adjust[adj.sel]?.z || 1); }
+
+function moveBy(i, dxSheet, dySheet) {
+  const bmp = adj.bitmaps[i]; if (!bmp) return;
+  const d = adj.L.windows[i].draw, sw = bmp.width, sh = bmp.height;
+  const cur = adj.s.adjust[i] || { cx: 0.5, cy: 0.5, z: 1 };
+  const c = coverCrop(sw, sh, d.w, d.h, cur);
+  const next = { cx: (c.sx + c.cw / 2) / sw - dxSheet / c.s / sw, cy: (c.sy + c.ch / 2) / sh - dySheet / c.s / sh, z: c.z };
+  adj.s.adjust[i] = clampAdjust(sw, sh, d.w, d.h, next);
+}
+function zoomTo(i, z) {
+  const bmp = adj.bitmaps[i]; if (!bmp) return;
+  const d = adj.L.windows[i].draw;
+  const cur = adj.s.adjust[i] || { cx: 0.5, cy: 0.5, z: 1 };
+  adj.s.adjust[i] = clampAdjust(bmp.width, bmp.height, d.w, d.h, { ...cur, z });
+}
+
+const canvasEl = $("adjCanvas");
+canvasEl.addEventListener("pointerdown", (e) => {
+  if (!adj) return;
+  canvasEl.setPointerCapture(e.pointerId);
+  adj.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (adj.pointers.size === 1) {
+    const i = windowAt(sheetPoint(e));
+    if (i >= 0 && i !== adj.sel) { adj.sel = i; syncZoom(); drawAdjust(); }
+  } else if (adj.pointers.size === 2) {
+    const [a, b] = [...adj.pointers.values()];
+    adj.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: adj.s.adjust[adj.sel]?.z || 1 };
+  }
+  canvasEl.style.cursor = "grabbing";
+});
+canvasEl.addEventListener("pointermove", (e) => {
+  if (!adj || !adj.pointers.has(e.pointerId)) return;
+  const prev = adj.pointers.get(e.pointerId);
+  adj.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (adj.pointers.size === 1) {
+    const f = adj.L.W / canvasEl.getBoundingClientRect().width;
+    moveBy(adj.sel, (e.clientX - prev.x) * f, (e.clientY - prev.y) * f);
+  } else if (adj.pointers.size === 2 && adj.pinch) {
+    const [a, b] = [...adj.pointers.values()];
+    zoomTo(adj.sel, adj.pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / adj.pinch.d);
+    syncZoom();
+  }
+  drawAdjust();
+});
+const pointerEnd = (e) => {
+  if (!adj) return;
+  adj.pointers.delete(e.pointerId);
+  if (adj.pointers.size < 2) adj.pinch = null;
+  if (!adj.pointers.size) canvasEl.style.cursor = "grab";
+};
+canvasEl.addEventListener("pointerup", pointerEnd);
+canvasEl.addEventListener("pointercancel", pointerEnd);
+canvasEl.addEventListener("wheel", (e) => {
+  if (!adj) return; e.preventDefault();
+  zoomTo(adj.sel, (adj.s.adjust[adj.sel]?.z || 1) * (e.deltaY < 0 ? 1.06 : 1 / 1.06)); syncZoom(); drawAdjust();
+}, { passive: false });
+$("zoom").addEventListener("input", (e) => { if (!adj) return; zoomTo(adj.sel, Number(e.target.value)); drawAdjust(); });
+$("adjReset").onclick = () => { if (!adj) return; adj.s.adjust[adj.sel] = null; syncZoom(); drawAdjust(); };
+$("adjDone").onclick = () => endAdjust(true);
+
+async function endAdjust(apply) {
+  const a = adj; if (!a) return;
+  adj = null;
+  if (!apply) a.s.adjust = JSON.parse(a.before); // closed without Done: keep the print as it was
+  if (apply) {
+    $("adjDone").disabled = true;
+    try { await compose(a.s); } finally { $("adjDone").disabled = false; }
+    $("viewImg").src = a.s.preview.url;
+    $("viewCap").textContent = "This is exactly how your print will look.";
+    render();
+  }
+  closeBitmaps(a.bitmaps);
+  showAdjustUI(false);
+}
+
+// ------------------------------------------------------------------ tickets (sent prints, live status)
+const TICKETS_KEY = `wp_tickets_${slug}`;
+let tickets = store.get(TICKETS_KEY, []).filter((t) => Date.now() - t.at < 12 * 3600e3);
+const ticketBlobs = new Map(); // photoId -> print blob (this visit only, for Save)
+let statusById = {};
+let statusMeta = null;
+let pollTimer = 0;
+
+async function thumbOf(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const w = 120, h = Math.round(w * bmp.height / bmp.width);
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    c.getContext("2d").drawImage(bmp, 0, 0, w, h); bmp.close?.();
+    return c.toDataURL("image/jpeg", 0.72);
+  } catch { return ""; }
+}
+
+const mins = (sec) => sec < 50 ? "less than a minute" : `about ${Math.max(1, Math.round(sec / 60))} min`;
+
+function describe(t) {
+  const st = statusById[t.photoId];
+  if (!st) return { cls: "", line: "<b>Sent!</b> Checking the line…", pct: 8 };
+  switch (st.status) {
+    case "completed": return { cls: "ready", line: `<b>Ready!</b> Pick up print #${t.printNo} at the photo table.`, pct: 100 };
+    case "printing":  return { cls: "printing", line: `<b class="pulse">Printing now</b> · ready in ${mins(st.eta_seconds || 60)}. Head to the photo table.`, pct: 85 };
+    case "pending": {
+      if (statusMeta?.paused) return { cls: "", line: "<b>You're in line.</b> The printer is taking a short break (paper or ink) — it will continue soon.", pct: 30 };
+      if (!statusMeta?.agents_online) return { cls: "", line: "<b>You're in line.</b> Waiting for the printer to come online.", pct: 25 };
+      const ahead = st.ahead || 0;
+      return { cls: "", line: `<b>${ahead === 0 ? "You're next!" : `${ahead} ahead of you`}</b> · ready in ${mins(st.eta_seconds || 70)}`,
+               pct: Math.max(20, 75 - ahead * 6) };
+    }
+    case "failed":    return { cls: "problem", line: "<b>The printer hit a snag.</b> Our team will reprint it — please check the photo table.", pct: 50 };
+    case "cancelled": return { cls: "problem", line: "<b>Not printed.</b> Please ask at the photo table.", pct: 0 };
+    default:          return { cls: "", line: statusMeta && !statusMeta.auto_print
+                                 ? "<b>Saved.</b> Printing is switched off right now — you can still save it to your phone."
+                                 : "<b>Received.</b> It will join the print line in a moment.", pct: 15 };
+  }
+}
+
+function renderTickets() {
+  $("ticketsBox").hidden = !tickets.length;
+  $("makeTitle").textContent = tickets.length ? "Make another print" : "Make your print";
+  $("tickets").replaceChildren(...[...tickets].sort((a, b) => b.printNo - a.printNo).map((t) => {
+    const d = describe(t);
+    const el = document.createElement("article");
+    el.className = `ticket ${d.cls}`;
+    el.innerHTML = `<img class="th" alt="">
+      <div><div class="no"><small>Print</small>#${t.printNo}</div><div class="st">${d.line}</div><div class="bar"><i style="width:${d.pct}%"></i></div></div>`;
+    el.querySelector(".th").src = t.thumb || "assets/icon-192.png";
+    if (ticketBlobs.has(t.photoId)) {
+      const b = document.createElement("button"); b.className = "chip save"; b.type = "button"; b.textContent = "⬇ Save";
+      b.onclick = () => doSave(ticketBlobs.get(t.photoId), t.printNo);
+      el.append(b);
+    } else el.append(document.createElement("span"));
+    return el;
+  }));
+}
+
+async function pollTickets() {
+  clearTimeout(pollTimer);
+  const open = tickets.filter((t) => !["completed", "cancelled"].includes(statusById[t.photoId]?.status));
+  if (!tickets.length) return;
+  if (!document.hidden && open.length) {
+    const { data, error } = await supabase.rpc("public_print_status", { p_slug: slug, p_guest_id: GUEST, p_photo_ids: tickets.map((t) => t.photoId) });
+    if (!error && data) {
+      const before = Object.fromEntries(Object.entries(statusById).map(([k, v]) => [k, v.status]));
+      statusMeta = data; statusById = {};
+      for (const it of data.items || []) statusById[it.photo_id] = it;
+      if (Object.entries(statusById).some(([k, v]) => v.status === "completed" && before[k] && before[k] !== "completed")) {
+        navigator.vibrate?.([120, 60, 120]);
+      }
+      renderTickets();
+    }
+  }
+  if (tickets.some((t) => !["completed", "cancelled"].includes(statusById[t.photoId]?.status))) pollTimer = setTimeout(pollTickets, 5000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollTickets(); });
+
+// ------------------------------------------------------------------ upload
+async function callFn(name, body) {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || "Upload failed. Please try again."), { code: data.code });
+  return data;
+}
+async function withRetry(fn, tries = 3) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) { if (i >= tries - 1) throw e; await new Promise((r) => setTimeout(r, 800 * (i + 1))); }
+  }
+}
+
+async function uploadAll() {
+  const batch = sheets.filter((s) => s.state === "ready" && complete(s));
+  if (!batch.length || busy) return;
+  busy = true; hideMsg(); render();
+  const bar = $("progress"); bar.style.display = "block";
+  const setProgress = (n) => (bar.firstElementChild.style.width = `${Math.round(n * 100)}%`);
+  setProgress(0.03);
+
+  try {
+    const start = await withRetry(() => callFn("upload-start", {
+      event: slug, guest_id: GUEST, guest_name: $("guestName").value.trim() || null,
+      items: batch.map((s) => ({ sources: need(s) })),
+    }));
+    const storage = supabase.storage.from(start.bucket || BUCKET);
+    const completedIds = [];
+    let done = 0;
+    for (let k = 0; k < batch.length; k++) {
+      const s = batch[k], slot = start.uploads[k];
+      s.photoId = slot.photo_id; s.printNo = slot.print_no; s.state = "uploading"; render();
+      try {
+        if (s.printNo && event.show_print_number !== false) await compose(s, s.printNo); // final print with its number
+        await withRetry(async () => {
+          for (let i = 0; i < slot.originals.length; i++) {
+            const r = await storage.uploadToSignedUrl(slot.originals[i].path, slot.originals[i].token, s.sources[i], { contentType: "image/jpeg", upsert: true });
+            if (r.error) throw r.error;
+          }
+          const p = await storage.uploadToSignedUrl(slot.print.path, slot.print.token, s.preview.print, { contentType: "image/jpeg", upsert: true });
+          if (p.error) throw p.error;
+        });
+        completedIds.push(slot.photo_id);
+      } catch { s.state = "error"; s.label = "Upload failed — try again"; }
+      setProgress(0.05 + 0.85 * (++done / batch.length)); render();
+    }
+
+    if (completedIds.length) {
+      const fin = await withRetry(() => callFn("upload-complete", { guest_id: GUEST, photo_ids: completedIds }));
+      for (const r of fin.results) {
+        const s = batch.find((x) => x.photoId === r.photo_id);
+        if (!s) continue;
+        if (r.ok) {
+          s.state = "done";
+          ticketBlobs.set(s.photoId, s.preview.print);
+          tickets.push({ photoId: s.photoId, printNo: s.printNo, thumb: await thumbOf(s.preview.print), at: Date.now() });
+        } else { s.state = "error"; s.label = "Couldn't be accepted"; }
+      }
+      store.set(TICKETS_KEY, tickets);
+    }
+    setProgress(1);
+    const sent = batch.filter((s) => s.state === "done");
+    sheets = sheets.filter((s) => s.state !== "done");
+    if (sent.length) {
+      const nos = sent.map((s) => "#" + s.printNo).join(", ");
+      showMsg("ok", `Thank you! Your print number${sent.length > 1 ? "s are" : " is"} ${nos}. We'll show you here when it's ready.`);
+      renderTickets(); pollTickets();
+      $("ticketsBox").scrollIntoView({ behavior: "smooth", block: "start" });
+    } else showMsg("err", "Your photos didn't upload. Please check your connection and try again.");
+  } catch (e) {
+    showMsg("err", e.message);
+    for (const s of batch) if (s.state !== "done") s.state = "ready";
+  } finally {
+    busy = false;
+    setTimeout(() => { bar.style.display = "none"; setProgress(0); }, 800);
+    const { data } = await supabase.rpc("public_event_info", { p_slug: slug, p_guest_id: GUEST });
+    if (data?.length) event = { ...event, photos_remaining: data[0].photos_remaining };
+    render();
+  }
+}
+
+$("pickLibrary").onclick = () => $("fileLibrary").click();
+$("pickCamera").onclick = () => $("fileCamera").click();
+for (const id of ["fileLibrary", "fileCamera"]) {
+  $(id).addEventListener("change", (e) => { if (e.target.files.length) addFiles(e.target.files); e.target.value = ""; });
+}
+$("uploadBtn").onclick = uploadAll;
+loadEvent();
+</script>
+</body>
+</html>
