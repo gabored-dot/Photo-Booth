@@ -150,6 +150,10 @@
           <button class="btn green" id="resumeQueue">Resume Print Queue</button>
           <button class="btn small" id="cancelPending" title="Cancel every pending job">Cancel all pending</button>
         </div>
+        <div class="row" id="sheetRow" hidden style="margin-top:8px">
+          <button class="btn green" id="printSheetNow" title="Print the A4 sheet now, even if it has fewer than 4 photos">🖨 Print sheet now</button>
+          <span class="muted small" id="sheetInfo"></span>
+        </div>
       </div>
       <div class="card">
         <div class="state"><span class="dot" id="agentDot"></span><span id="agentText">Printing agent</span></div>
@@ -322,8 +326,18 @@ function renderStatus(agents) {
   $("agentText").textContent = `Printing agent: ${online ? "Online" : a ? "Offline" : "Never connected"}`;
   $("agentDetail").innerHTML = a
     ? `${esc(a.id)} · last seen ${ago(a.last_seen_at)}<br>Mode: <b>${esc(a.info?.mode || "?")}</b>` +
-      (a.info?.printer ? ` · Printer: ${esc(a.info.printer)}` : "") + (a.info?.version ? ` · v${esc(a.info.version)}` : "")
+      (a.info?.printer ? ` · Printer: ${esc(a.info.printer)}` : "") + (a.info?.version ? ` · v${esc(a.info.version)}` : "") +
+      (a.info?.sheet ? `<br>Paper: <b>${esc(a.info.sheet)}</b>` : "")
     : "Start the agent on the Windows PC.";
+
+  // A4 mode: show how full the current sheet is, and the "print it now" button
+  const a4 = online && /A4/.test(a?.info?.sheet || "");
+  $("sheetRow").hidden = !a4;
+  if (a4) {
+    const fill = a.info?.sheetFill || "0/4";
+    $("sheetInfo").textContent = `Current sheet: ${fill} photos`;
+    $("printSheetNow").disabled = fill.startsWith("0/");
+  }
 
   const banner = $("banner");
   if (event.auto_print_enabled && !online && stats.pending) {
@@ -469,6 +483,11 @@ $("enableAuto").onclick = () => updateEvent({ auto_print_enabled: true }, "Autom
 $("disableAuto").onclick = () => updateEvent({ auto_print_enabled: false }, "Automatic printing disabled — uploads continue");
 $("pauseQueue").onclick = () => updateEvent({ queue_paused: true, pause_reason: "Paused by admin" }, "Print queue paused");
 $("resumeQueue").onclick = () => updateEvent({ queue_paused: false, pause_reason: null }, "Print queue resumed");
+$("printSheetNow").onclick = async () => {
+  $("printSheetNow").disabled = true;
+  const { error } = await sb.rpc("admin_print_sheet_now", { p_event_id: event.id });
+  toast(error ? `Couldn't send: ${error.message}` : "Printing the sheet now (within a few seconds)");
+};
 $("cancelPending").onclick = () => {
   if (confirm(`Cancel all ${stats.pending} pending print jobs? Photos stay uploaded.`))
     rpc("admin_cancel_all_pending", { p_event_id: event.id }, (n) => `${n} job(s) cancelled`);

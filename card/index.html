@@ -56,17 +56,24 @@
 <div id="printArea"><img id="printImg" alt=""></div>
 
 <script type="module">
-import { EVENT_SLUG, BRAND } from "../config.js";
+import { EVENT_SLUG, brandFor } from "../config.js";
 const $ = (id) => document.getElementById(id);
 const param = new URLSearchParams(location.search).get("event");
 const guestLink = new URL("../" + (param && param !== EVENT_SLUG ? `?event=${encodeURIComponent(param)}` : ""), location.href).href;
 $("link").textContent = guestLink;
+const slug = (param || EVENT_SLUG || "").toLowerCase();
+const BRAND = brandFor(slug);
+document.documentElement.dataset.theme = BRAND.theme;
+// colours used on the printed card
+const C = BRAND.theme === "christmas"
+  ? { top: "#1f4d3c", bottom: "#0d271e", accent: "#d9b765", light: "#eadfc4", ink: "#0c2219", dot: "rgba(255,255,255,.05)", border: "rgba(217,183,101,.7)" }
+  : { top: "#284e7a", bottom: "#1b365a", accent: "#a3aa86", light: "#b8cdd6", ink: "#13263f", dot: "rgba(255,255,255,.045)", border: "rgba(163,170,134,.55)" };
 
 const SIZES = { "4x6": [1200, 1800, "4in", "6in"], "5x7": [1500, 2100, "5in", "7in"] };
 let size = "4x6", blobUrl = null;
 
 const { default: QR } = await import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm");
-const mono = new Image(); mono.src = "../assets/monogram.png"; await mono.decode();
+const mono = new Image(); mono.src = "../" + (BRAND.logoPng || "assets/icon-512.png"); await mono.decode();
 await Promise.all([
   document.fonts.load('600 120px "Cormorant Garamond"'), document.fonts.load('italic 500 60px "Cormorant Garamond"'),
   document.fonts.load('600 40px "Inter"'), document.fonts.load('500 40px "Inter"'),
@@ -84,28 +91,28 @@ async function draw() {
   const ctx = c.getContext("2d");
 
   // navy background with soft light from the top and the frame's fine dot texture
-  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#284e7a"); g.addColorStop(1, "#1b365a");
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, C.top); g.addColorStop(1, C.bottom);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const r = ctx.createRadialGradient(W / 2, 0, 0, W / 2, 0, H * .7); r.addColorStop(0, "rgba(255,255,255,.08)"); r.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "rgba(255,255,255,.045)";
+  ctx.fillStyle = C.dot;
   for (let y = 4; y < H; y += 14 * k) for (let x = 4; x < W; x += 14 * k) { ctx.beginPath(); ctx.arc(x, y, 1.6 * k, 0, 7); ctx.fill(); }
 
   // thin inset border
-  ctx.strokeStyle = "rgba(163,170,134,.55)"; ctx.lineWidth = 3 * k;
+  ctx.strokeStyle = C.border; ctx.lineWidth = 3 * k;
   ctx.strokeRect(46 * k, 46 * k, W - 92 * k, H - 92 * k);
 
   // monogram
-  const mw = 470 * k, mh = mw * mono.height / mono.width;
+  const mw = (BRAND.theme === "christmas" ? 400 : 470) * k, mh = mw * mono.height / mono.width;
   ctx.drawImage(mono, (W - mw) / 2, 90 * k, mw, mh);
   let y = 90 * k + mh + 40 * k;
 
   ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#a3aa86"; ctx.font = `600 ${30 * k}px Inter`;
+  ctx.fillStyle = C.accent; ctx.font = `600 ${30 * k}px Inter`;
   spaced(ctx, "PHOTO BOOTH", W / 2, y, 9 * k);
   y += 96 * k;
   ctx.fillStyle = "#ffffff"; ctx.font = `600 ${96 * k}px "Cormorant Garamond"`;
-  ctx.fillText("Print your moment", W / 2, y);
+  ctx.fillText(BRAND.cardTitle || "Print your moment", W / 2, y);
   y += 70 * k;
 
   // QR on an ivory card
@@ -113,9 +120,9 @@ async function draw() {
   const cx = (W - cardW) / 2;
   ctx.fillStyle = "#fffdf8"; ctx.beginPath(); ctx.roundRect(cx, y, cardW, cardH, 30 * k); ctx.fill();
   const qc = document.createElement("canvas");
-  await QR.toCanvas(qc, guestLink, { width: Math.round(qs), margin: 0, errorCorrectionLevel: "M", color: { dark: "#13263f", light: "#fffdf8" } });
+  await QR.toCanvas(qc, guestLink, { width: Math.round(qs), margin: 0, errorCorrectionLevel: "M", color: { dark: C.ink, light: "#fffdf8" } });
   ctx.drawImage(qc, cx + pad, y + pad, qs, qs);
-  ctx.fillStyle = "#7d8664"; ctx.font = `600 ${26 * k}px Inter`;
+  ctx.fillStyle = BRAND.theme === "christmas" ? "#9c7a2f" : "#7d8664"; ctx.font = `600 ${26 * k}px Inter`;
   spaced(ctx, "SCAN WITH YOUR CAMERA", W / 2, y + pad + qs + 44 * k, 5 * k);
   y += cardH + 70 * k;
 
@@ -124,16 +131,16 @@ async function draw() {
   const colW = (W - 160 * k) / 3;
   steps.forEach(([n, a, b], i) => {
     const x = 80 * k + colW * i + colW / 2;
-    ctx.fillStyle = "#a3aa86"; ctx.beginPath(); ctx.arc(x, y, 30 * k, 0, 7); ctx.fill();
-    ctx.fillStyle = "#13263f"; ctx.font = `700 ${30 * k}px Inter`; ctx.textBaseline = "middle"; ctx.fillText(n, x, y + 1);
+    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(x, y, 30 * k, 0, 7); ctx.fill();
+    ctx.fillStyle = C.ink; ctx.font = `700 ${30 * k}px Inter`; ctx.textBaseline = "middle"; ctx.fillText(n, x, y + 1);
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = "#ffffff"; ctx.font = `600 ${52 * k}px "Cormorant Garamond"`; ctx.fillText(a, x, y + 92 * k);
-    ctx.fillStyle = "#b8cdd6"; ctx.font = `500 ${27 * k}px Inter`; ctx.fillText(b, x, y + 132 * k);
+    ctx.fillStyle = C.light; ctx.font = `500 ${27 * k}px Inter`; ctx.fillText(b, x, y + 132 * k);
   });
 
   // footer
-  const foot = [BRAND?.names, BRAND?.date].filter(Boolean).join("  ·  ");
-  if (foot) { ctx.fillStyle = "#a3aa86"; ctx.font = `italic 500 ${38 * k}px "Cormorant Garamond"`; ctx.fillText(foot, W / 2, H - 92 * k); }
+  const foot = [BRAND.title, BRAND.date].filter(Boolean).join("  ·  ");
+  if (foot) { ctx.fillStyle = C.accent; ctx.font = `italic 500 ${38 * k}px "Cormorant Garamond"`; ctx.fillText(foot, W / 2, H - 92 * k); }
 
   const blob = await new Promise((res) => c.toBlob(res, "image/png"));
   if (blobUrl) URL.revokeObjectURL(blobUrl);
@@ -148,7 +155,7 @@ $("size").addEventListener("click", (e) => {
   for (const x of $("size").children) x.setAttribute("aria-pressed", String(x === b));
   draw();
 });
-$("dl").onclick = () => { const a = document.createElement("a"); a.href = blobUrl; a.download = `table-card-${size}.png`; a.click(); };
+$("dl").onclick = () => { const a = document.createElement("a"); a.href = blobUrl; a.download = `table-card-${slug}-${size}.png`; a.click(); };
 $("pr").onclick = () => window.print();
 await draw();
 </script>

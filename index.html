@@ -120,8 +120,8 @@
 </head>
 <body>
 <header class="hero navy-texture">
-  <img class="mono" src="assets/monogram.webp" alt="" width="458" height="404">
-  <div class="kicker">Photo booth</div>
+  <img class="mono" id="logo" alt="" hidden>
+  <div class="kicker" id="kicker">Photo booth</div>
   <h1 id="eventName">&nbsp;</h1>
   <p class="date" id="eventDate" hidden></p>
   <div class="steps" aria-label="How it works">
@@ -219,7 +219,7 @@
 
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, EVENT_SLUG, BRAND, CTA } from "./config.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET, EVENT_SLUG, brandFor, CTA } from "./config.js";
 import { prepareSource, composeSheet, loadFrame, saveToPhone, sheetLayout, renderSheet, loadBitmaps, closeBitmaps,
          coverCrop, clampAdjust } from "./js/image-tools.js";
 
@@ -243,8 +243,13 @@ try { $("guestName").value = localStorage.getItem("wp_guest_name") || ""; } catc
 $("guestName").addEventListener("change", (e) => { try { localStorage.setItem("wp_guest_name", e.target.value.trim()); } catch {} });
 
 // ------------------------------------------------------------------ brand + CTA
-if (BRAND?.date) { $("eventDate").textContent = BRAND.date; $("eventDate").hidden = false; }
-$("eventName").textContent = BRAND?.names || "Wedding Photos";
+const BRAND = brandFor(slug);
+document.documentElement.dataset.theme = BRAND.theme;
+document.querySelector('meta[name="theme-color"]').content = BRAND.theme === "christmas" ? "#1d4a3a" : "#284e7a";
+if (BRAND.logo) { $("logo").src = BRAND.logo; $("logo").onload = () => ($("logo").hidden = false); }
+$("kicker").textContent = BRAND.kicker;
+if (BRAND.date) { $("eventDate").textContent = BRAND.date; $("eventDate").hidden = false; }
+$("eventName").textContent = BRAND.title || "\u00a0";
 if (CTA?.link) {
   $("ctaTitle").textContent = CTA.title; $("ctaText").textContent = CTA.text;
   $("ctaBtn").textContent = CTA.button; $("ctaBtn").href = CTA.link; $("cta").hidden = false;
@@ -268,7 +273,7 @@ async function loadEvent() {
   const { data, error } = await supabase.rpc("public_event_info", { p_slug: slug, p_guest_id: GUEST });
   if (error || !data?.length) return closed("We couldn't find this event. Please scan the QR code again.");
   event = data[0];
-  $("eventName").textContent = BRAND?.names || event.name;
+  $("eventName").textContent = BRAND.title || event.name;
   document.title = `${event.name} · Photo booth`;
   renderTickets(); pollTickets();
   if (!event.accepting_uploads) return closed("Photo uploads are closed now. Thank you for celebrating with us!");
@@ -562,7 +567,12 @@ function describe(t) {
   if (!st) return { cls: "", line: "<b>Sent!</b> Checking the line…", pct: 8 };
   switch (st.status) {
     case "completed": return { cls: "ready", line: `<b>Ready!</b> Pick up print #${t.printNo} at the photo table.`, pct: 100 };
-    case "printing":  return { cls: "printing", line: `<b class="pulse">Printing now</b> · ready in ${mins(st.eta_seconds || 60)}. Head to the photo table.`, pct: 85 };
+    case "printing":
+      if (/^waiting for sheet/.test(st.stage || "")) {
+        const fill = (st.stage.match(/(\d)\/4/) || [])[1];
+        return { cls: "printing", line: `<b>Next sheet</b> · your photo is on the next sheet of prints${fill ? ` (${fill} of 4)` : ""}. It prints when the sheet is full, or in about a minute.`, pct: 65 };
+      }
+      return { cls: "printing", line: `<b class="pulse">Printing now</b> · ready in ${mins(st.eta_seconds || 60)}. Head to the photo table.`, pct: 85 };
     case "pending": {
       if (statusMeta?.paused) return { cls: "", line: "<b>You're in line.</b> The printer is taking a short break (paper or ink) — it will continue soon.", pct: 30 };
       if (!statusMeta?.agents_online) return { cls: "", line: "<b>You're in line.</b> Waiting for the printer to come online.", pct: 25 };

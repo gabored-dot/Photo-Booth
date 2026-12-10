@@ -20,6 +20,17 @@
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+/* Christmas: evergreen + gold (same variable names, so every page follows) */
+[data-theme="christmas"] {
+  --navy: #1d4a3a;
+  --navy-deep: #0e2a21;
+  --navy-ink: #0c2219;
+  --sage: #d9b765;
+  --sage-deep: #9c7a2f;
+  --mist: #eadfc4;
+  --ivory: #f8f3e6;
+}
+
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font-family: var(--sans); color: var(--ink); background: var(--ivory); }

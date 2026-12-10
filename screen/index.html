@@ -71,8 +71,8 @@
 <body class="navy-texture">
 <div class="screen">
   <header class="top">
-    <img src="../assets/monogram.webp" alt="" width="458" height="404">
-    <div><div class="kicker">Photo booth</div><div class="names" id="names"></div></div>
+    <img id="logo" alt="" hidden>
+    <div><div class="kicker" id="kicker">Photo booth</div><div class="names" id="names"></div></div>
     <div class="spacer"></div>
     <div class="scan"><canvas id="qr" width="260" height="260"></canvas><div><b>Scan to print</b><span>your own photo</span></div></div>
   </header>
@@ -100,7 +100,7 @@
 
 <script type="module">
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { SUPABASE_URL, SUPABASE_ANON_KEY, EVENT_SLUG, BRAND } from "../config.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, EVENT_SLUG, brandFor } from "../config.js";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
 const $ = (id) => document.getElementById(id);
@@ -108,7 +108,11 @@ const param = new URLSearchParams(location.search).get("event");
 const slug = (param || EVENT_SLUG || "").toLowerCase();
 const guestLink = new URL("../" + (param && param !== EVENT_SLUG ? `?event=${encodeURIComponent(param)}` : ""), location.href).href;
 const mins = (s) => s < 50 ? "under a minute" : `about ${Math.max(1, Math.round(s / 60))} min`;
-$("names").textContent = BRAND?.names || "";
+const BRAND = brandFor(slug);
+document.documentElement.dataset.theme = BRAND.theme;
+if (BRAND.logo) { $("logo").src = "../" + BRAND.logo; $("logo").onload = () => ($("logo").hidden = false); }
+$("kicker").textContent = BRAND.kicker;
+$("names").textContent = BRAND.title;
 
 import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm").then(({ default: QR }) =>
   QR.toCanvas($("qr"), guestLink, { width: 260, margin: 1, errorCorrectionLevel: "M", color: { dark: "#13263f", light: "#fffdf8" } }));
