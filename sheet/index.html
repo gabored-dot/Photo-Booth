@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Photo Booth · Arrange A4 by hand</title>
+<meta name="theme-color" content="#1b365a">
+<link rel="icon" href="../assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/theme.css">
+<style>
+  [hidden] { display: none !important; }
+  body { font: 14px/1.45 var(--sans); }
+  .top { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px 20px; }
+  .top h1 { font: 600 27px/1 var(--serif); margin: 0; color: #fff; }
+  .top .spacer { flex: 1; }
+  .top a { color: #fff; font-weight: 600; }
+  select { font: inherit; padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: #fff; max-width: 100%; }
+  select option { color: var(--ink); }
+  .b { font: 600 14px/1.2 var(--sans); min-height: 40px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  .b:hover { background: #faf6ee; } .b:disabled { opacity: .45; cursor: not-allowed; }
+  .b.main { background: var(--navy); border-color: var(--navy); color: #fff; } .b.main:hover { background: var(--navy-deep); }
+  .b:focus-visible, .pic:focus-visible, .seg button:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+
+  .mode { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; padding: 12px 20px; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .seg { display: inline-flex; border: 1px solid var(--navy); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; background: #fff; color: var(--navy); font: 600 14px var(--sans); padding: 10px 16px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+  .mode p { margin: 0; flex: 1 1 320px; max-width: 75ch; }
+
+  .work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 46%); gap: 24px; max-width: 1320px; margin: 0 auto; padding: 18px 20px 40px; align-items: start; }
+  .head { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .head h2 { font-size: 16px; margin: 0; } .head .spacer { flex: 1; }
+  .filters { display: flex; gap: 4px; flex-wrap: wrap; }
+  .filters button { border: 1px solid transparent; background: none; border-radius: 9px; padding: 8px 11px; font: 600 13px var(--sans); color: var(--ink); cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: #fff; border-color: var(--line); }
+
+  .tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+  .pic { position: relative; border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 6px; cursor: grab; text-align: left; font: inherit; color: inherit; user-select: none; -webkit-user-select: none; }
+  .pic:hover { border-color: var(--navy); }
+  .pic img { width: 100%; aspect-ratio: 2/3; object-fit: contain; background: #f1ece2; border-radius: 5px; display: block; pointer-events: none; }
+  .pic b { display: block; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pic span { font-size: 12.5px; color: var(--muted); display: block; }
+  .pic span.waiting { color: var(--navy); font-weight: 600; } .pic span.printed { color: var(--ok); }
+  .pic[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+  .pic.used { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+  .empty { grid-column: 1/-1; padding: 34px 20px; text-align: center; color: var(--muted); background: var(--paper); border: 1px dashed #cfc6b3; border-radius: 12px; }
+
+  .side { position: sticky; top: 14px; }
+  .paper { position: relative; width: min(100%, calc((100vh - 270px) * 210 / 297)); min-width: 300px; margin: 0 auto; aspect-ratio: 210/297; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.15), 0 14px 34px -16px rgba(0,0,0,.4); }
+  .slot { position: absolute; border: 1.5px dashed #b5ad9c; display: grid; place-items: center; color: var(--muted); text-align: center; }
+  .slot.full { border-color: transparent; cursor: grab; touch-action: none; }
+  .slot.over { outline: 4px solid var(--navy); outline-offset: -2px; background: #eef2f6; }
+  .slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .slot .num { font-size: 28px; font-weight: 600; color: #a59d8b; display: block; }
+  .slot .tools { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; }
+  .slot .tools button { border: 0; background: rgba(19,38,63,.88); color: #fff; font: 600 12px var(--sans); border-radius: 7px; padding: 7px 9px; min-height: 32px; cursor: pointer; }
+  .slot .tools button:hover { background: #0c1a2c; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+  .hint { text-align: center; color: var(--muted); margin: 10px auto 0; max-width: 60ch; }
+
+  .ghost { position: fixed; z-index: 50; width: 96px; pointer-events: none; transform: translate(-50%, -50%) rotate(-2deg); box-shadow: 0 12px 26px rgba(0,0,0,.35); }
+  .ghost img, .ghost canvas { width: 100%; display: block; }
+  dialog { border: 0; border-radius: 16px; padding: 24px; max-width: 420px; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+  dialog::backdrop { background: rgba(12, 22, 36, .5); }
+  dialog h2 { margin: 0 0 8px; font-size: 19px; } dialog p { margin: 0 0 18px; }
+  dialog .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toast { position: fixed; left: 20px; bottom: 20px; background: var(--navy-ink); color: #fff; padding: 11px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: min(460px, 92vw); z-index: 60; }
+  .toast.show { opacity: 1; }
+  .gate { max-width: 420px; margin: 12vh auto; padding: 28px; text-align: center; }
+  @media (max-width: 860px) {
+    .work { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+    .side { position: static; order: -1; } .paper { width: min(100%, 440px); }
+  }
+</style>
+</head>
+<body>
+<div id="gate" class="card gate" hidden>
+  <h2 style="margin-top:0">Sign in first</h2>
+  <p>This page uses your control panel sign-in. Sign in there, then come back.</p>
+  <a class="btn btn-primary" href="../admin/">Open control panel</a>
+</div>
+
+<div id="app" hidden>
+  <header class="top navy-texture">
+    <h1>Arrange A4 by hand</h1>
+    <select id="eventSelect" aria-label="Event"></select>
+    <div class="spacer"></div>
+    <a href="../admin/">Back to control panel</a>
+  </header>
+
+  <section class="mode">
+    <div class="seg" role="group" aria-label="Who arranges the sheets">
+      <button id="modeAuto" type="button">Automatic</button>
+      <button id="modeHand" type="button">By hand</button>
+    </div>
+    <p id="modeText"></p>
+  </section>
+
+  <main class="work">
+    <section>
+      <div class="head">
+        <h2>Pictures</h2>
+        <div class="filters" id="filters" role="group" aria-label="Show"></div>
+        <div class="spacer"></div>
+        <button class="b" id="addFiles" type="button">Add from this computer</button>
+        <input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+      </div>
+      <div class="tray" id="tray"></div>
+    </section>
+
+    <section class="side">
+      <div class="paper" id="paper" aria-label="A4 sheet"></div>
+      <div class="actions">
+        <button class="b main" id="print" type="button">Print this sheet</button>
+        <button class="b" id="fill" type="button">Fill empty spaces</button>
+        <button class="b" id="save" type="button">Download</button>
+        <button class="b" id="clear" type="button">Clear</button>
+      </div>
+      <p class="hint" id="hint"></p>
+    </section>
+  </main>
+</div>
+
+<dialog id="ask">
+  <h2>Did the sheet print?</h2>
+  <p id="askText"></p>
+  <div class="row">
+    <button class="b main" id="askYes" type="button">Yes, it printed</button>
+    <button class="b" id="askNo" type="button">No, keep the sheet</button>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY, BUCKET } from "../config.js";
+
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3800); }
+function fail(e) { console.error(e); toast(e?.message || String(e)); }
+
+// ------------------------------------------------------------ A4 layout (300 dpi)
+// 5 mm stays white around the page because the printer can't reach the edge with borderless off.
+const A4 = { w: 2480, h: 3508, margin: 59, gap: 30 };
+const cellW = (A4.w - 2 * A4.margin - A4.gap) / 2, cellH = (A4.h - 2 * A4.margin - A4.gap) / 2;
+const k = Math.min(cellW / 1200, cellH / 1800);
+const PW = Math.round(1200 * k), PH = Math.round(1800 * k);
+const SLOTS = [0, 1, 2, 3].map((i) => ({
+  x: Math.round(A4.margin + (i % 2) * (cellW + A4.gap) + (cellW - PW) / 2),
+  y: Math.round(A4.margin + (i >> 1) * (cellH + A4.gap) + (cellH - PH) / 2),
+}));
+
+// ------------------------------------------------------------ state
+let events = [], event = null, photos = [], filter = "todo", busy = false;
+const local = new Map();          // pictures added from this computer
+const slots = [null, null, null, null];   // { key, turn (degrees), fill }
+const urls = new Map();           // path -> { url, expires }
+const bitmaps = new Map();        // key -> Promise<ImageBitmap>
+
+const find = (key) => local.get(key) || photos.find((p) => p.id === key);
+const name = (p) => p.file ? p.file : `${p.print_no ? "#" + p.print_no + " " : ""}${p.guest_name || "Guest"}`;
+function stateOf(p) {
+  if (p.file) return "local";
+  const s = p.jobs.map((j) => j.status);
+  if (s.includes("printing")) return "auto";
+  if (s.includes("pending")) return "waiting";
+  if (s.includes("completed")) return "printed";
+  return s.includes("cancelled") ? "cancelled" : "none";
+}
+const LABEL = { local: "From this computer", auto: "On the automatic sheet", waiting: "Waiting to print", printed: "Printed", cancelled: "Cancelled", none: "Not printed" };
+const FILTERS = [["todo", "To print"], ["done", "Printed"], ["all", "All"]];
+
+function bitmap(key) {
+  if (!bitmaps.has(key)) {
+    const p = find(key);
+    const job = (async () => {
+      if (p.file) return createImageBitmap(p.blob);
+      const { data, error } = await sb.storage.from(BUCKET).download(p.print_path);
+      if (error) throw new Error(`Couldn't load ${name(p)}. Check the internet and try again.`);
+      return createImageBitmap(data);
+    })();
+    job.catch(() => bitmaps.delete(key));
+    bitmaps.set(key, job);
+  }
+  return bitmaps.get(key);
+}
+
+// ------------------------------------------------------------ drawing (same code for preview and print)
+function drawPicture(ctx, bmp, s, x, y, w, h) {
+  const turn = ((bmp.width > bmp.height ? 90 : 0) + s.turn) % 360, side = turn % 180 !== 0;
+  const bw = side ? bmp.height : bmp.width, bh = side ? bmp.width : bmp.height;
+  const scale = (s.fill ? Math.max : Math.min)(w / bw, h / bh);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.fillStyle = "#fff"; ctx.fillRect(x, y, w, h);
+  ctx.translate(x + w / 2, y + h / 2); ctx.rotate((turn * Math.PI) / 180);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, (-bmp.width * scale) / 2, (-bmp.height * scale) / 2, bmp.width * scale, bmp.height * scale);
+  ctx.restore();
+}
+
+async function makeSheet() {
+  const c = el("canvas", { width: A4.w, height: A4.h }), ctx = c.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, A4.w, A4.h);
+  ctx.strokeStyle = "#c4c4c4"; ctx.lineWidth = 2; ctx.setLineDash([14, 10]);
+  for (const x of new Set(SLOTS.flatMap((s) => [s.x, s.x + PW]))) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, A4.h); ctx.stroke(); }
+  for (const y of new Set(SLOTS.flatMap((s) => [s.y, s.y + PH]))) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(A4.w, y); ctx.stroke(); }
+  for (let i = 0; i < 4; i++) if (slots[i]) drawPicture(ctx, await bitmap(slots[i].key), slots[i], SLOTS[i].x, SLOTS[i].y, PW, PH);
+  return new Promise((ok, no) => c.toBlob((b) => b ? ok(b) : no(new Error("The sheet couldn't be made. Please try again.")), "image/jpeg", 0.95));
+}
+
+// ------------------------------------------------------------ sheet
+const count = () => slots.filter(Boolean).length;
+const byHand = () => !!event?.queue_paused;
+
+function renderSheet() {
+  $("paper").replaceChildren(...SLOTS.map((pos, i) => {
+    const s = slots[i], box = el("div", { className: "slot" + (s ? " full" : "") });
+    box.dataset.slot = i;
+    Object.assign(box.style, { left: `${(pos.x / A4.w) * 100}%`, top: `${(pos.y / A4.h) * 100}%`, width: `${(PW / A4.w) * 100}%`, height: `${(PH / A4.h) * 100}%` });
+    if (!s) { box.append(el("div", {}, el("span", { className: "num", textContent: i + 1 }), "Drag a picture here")); return box; }
+    const cv = el("canvas", { width: 560, height: 840 });
+    const tools = el("div", { className: "tools" });
+    const tool = (label, title, fn) => { const b = el("button", { type: "button", textContent: label, title }); b.setAttribute("aria-label", `${title}, space ${i + 1}`); b.onclick = fn; tools.append(b); };
+    tool("Turn", "Turn the picture a quarter", () => { s.turn = (s.turn + 90) % 360; renderSheet(); });
+    tool("Copy", "Put a copy in the next empty space", () => { const e = slots.indexOf(null); if (e < 0) return toast("The sheet is full."); slots[e] = { ...s }; render(); });
+    tool("Remove", "Take the picture off the sheet", () => { slots[i] = null; render(); });
+    box.append(cv, tools);
+    bitmap(s.key).then((b) => {
+      drawPicture(cv.getContext("2d"), b, s, 0, 0, 560, 840);
+      const r = Math.min(b.width, b.height) / Math.max(b.width, b.height);
+      if (Math.abs(r - 2 / 3) > 0.01 || s.turn % 180) {
+        const f = el("button", { type: "button", textContent: s.fill ? "Show all" : "Fill", title: s.fill ? "Show the whole picture" : "Fill the space (cuts the edges)" });
+        f.onclick = () => { s.fill = !s.fill; renderSheet(); }; tools.prepend(f);
+      }
+    }).catch((e) => { if (slots[i] === s) { slots[i] = null; render(); } fail(e); });
+    return box;
+  }));
+  const n = count();
+  for (const id of ["print", "save", "clear"]) $(id).disabled = !n || busy;
+  $("fill").disabled = n === 4 || busy;
+  $("hint").textContent = !n ? "Drag pictures onto the sheet, or click a picture to add it to the next empty space."
+    : n < 4 ? `${n} of 4 spaces used. Add ${4 - n} more so no paper is wasted.`
+    : "The sheet is full and ready to print.";
+}
+
+function canUse(p) {
+  if (stateOf(p) === "auto") { toast("That picture is already on the automatic sheet."); return false; }
+  return true;
+}
+function place(key, at) {
+  const p = find(key); if (!p || !canUse(p)) return;
+  if (at == null || at < 0) at = slots.indexOf(null);
+  if (at < 0) return toast("The sheet is full. Drag onto a space to replace its picture.");
+  slots[at] = { key, turn: 0, fill: false };
+  render();
+}
+
+// ------------------------------------------------------------ tray
+function visible() {
+  const all = [...local.values(), ...photos];
+  if (filter === "all") return all;
+  return all.filter((p) => (stateOf(p) === "printed") === (filter === "done"));
+}
+let traySig = "";
+function renderTray() {
+  const list = visible(), all = [...local.values(), ...photos], done = all.filter((p) => stateOf(p) === "printed").length;
+  const nums = { todo: all.length - done, done, all: all.length };
+  const sig = JSON.stringify([filter, nums, slots.map((s) => s?.key), list.map((p) => [p.id, stateOf(p)])]);
+  if (sig === traySig) return;       // nothing changed: don't disturb a drag or the keyboard focus
+  traySig = sig;
+  $("filters").replaceChildren(...FILTERS.map(([f, label]) => {
+    const b = el("button", { type: "button", textContent: `${label} ${nums[f]}` });
+    b.setAttribute("aria-pressed", f === filter); b.onclick = () => { filter = f; renderTray(); }; return b;
+  }));
+  if (!list.length) { $("tray").replaceChildren(el("div", { className: "empty", textContent: filter === "done" ? "Nothing has been printed yet." : "No pictures yet. They appear here a few seconds after a guest sends one." })); return; }
+  const focus = document.activeElement?.dataset?.key;
+  $("tray").replaceChildren(...list.map((p) => {
+    const st = stateOf(p), used = slots.some((s) => s?.key === p.id);
+    const b = el("button", { type: "button", className: "pic" + (used ? " used" : "") },
+      el("img", { src: p.file ? p.url : urls.get(p.print_path)?.url || "", alt: "", loading: "lazy", draggable: false }),
+      el("b", { textContent: name(p) }),
+      el("span", { className: st, textContent: used ? "On this sheet" : LABEL[st] }));
+    b.dataset.key = p.id; if (st === "auto") b.setAttribute("aria-disabled", "true");
+    return b;
+  }));
+  if (focus) $("tray").querySelector(`[data-key="${CSS.escape(focus)}"]`)?.focus();
+}
+
+function renderMode() {
+  const h = byHand(), stuck = photos.filter((p) => stateOf(p) === "auto").length;
+  $("modeAuto").setAttribute("aria-pressed", !h); $("modeHand").setAttribute("aria-pressed", h);
+  $("modeText").textContent = !h
+    ? "The printer fills and prints sheets of 4 by itself. Choose By hand to arrange and print them yourself."
+    : "You arrange and print the sheets here. Automatic printing waits until you switch back."
+      + (stuck ? ` ${stuck} picture${stuck > 1 ? "s are" : " is"} already on the automatic sheet and will print from there after you switch back.` : "");
+}
+function render() { renderMode(); renderSheet(); renderTray(); }
+
+// ------------------------------------------------------------ drag (mouse: tray and sheet; touch: tap in the tray, drag on the sheet)
+let drag = null, justDragged = false;
+document.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || e.target.closest(".tools")) return;
+  const pic = e.target.closest(".pic"), slot = e.target.closest(".slot.full");
+  if (pic && e.pointerType === "mouse") drag = { key: pic.dataset.key, from: -1, x: e.clientX, y: e.clientY, node: pic.querySelector("img") };
+  else if (slot) drag = { key: slots[+slot.dataset.slot].key, from: +slot.dataset.slot, x: e.clientX, y: e.clientY, node: slot.querySelector("canvas") };
+  else return;
+  drag.id = e.pointerId; justDragged = false;
+  if (e.pointerType === "mouse") e.preventDefault();
+});
+const slotAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".slot");
+document.addEventListener("pointermove", (e) => {
+  if (!drag || e.pointerId !== drag.id) return;
+  if (!drag.ghost) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    if (!canUse(find(drag.key))) { drag = null; justDragged = true; return; }
+    const g = el("div", { className: "ghost" });
+    if (drag.node.tagName === "CANVAS") { const c = el("canvas", { width: 280, height: 420 }); c.getContext("2d").drawImage(drag.node, 0, 0, 280, 420); g.append(c); }
+    else g.append(el("img", { src: drag.node.src, alt: "" }));
+    document.body.append(g); drag.ghost = g; document.body.style.cursor = "grabbing";
+  }
+  drag.ghost.style.left = e.clientX + "px"; drag.ghost.style.top = e.clientY + "px";
+  const over = slotAt(e);
+  document.querySelectorAll(".slot.over").forEach((n) => n !== over && n.classList.remove("over"));
+  over?.classList.add("over");
+});
+function endDrag(e, drop) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (!d.ghost) return;
+  d.ghost.remove(); document.body.style.cursor = ""; justDragged = true; setTimeout(() => { justDragged = false; }, 0);
+  document.querySelectorAll(".slot.over").forEach((n) => n.classList.remove("over"));
+  const to = drop ? slotAt(e) : null; if (!to) return;
+  const t = +to.dataset.slot;
+  if (d.from < 0) place(d.key, t);
+  else if (t !== d.from) { [slots[d.from], slots[t]] = [slots[t], slots[d.from]]; render(); }   // swap two pictures
+}
+document.addEventListener("pointerup", (e) => endDrag(e, true));
+document.addEventListener("pointercancel", (e) => endDrag(e, false));
+$("tray").addEventListener("click", (e) => { const b = e.target.closest(".pic"); if (b && !justDragged) place(b.dataset.key); });
+
+// ------------------------------------------------------------ pictures from this computer
+function addLocal(files) {
+  let n = 0;
+  for (const f of files) {
+    if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { toast(`${f.name} isn't a JPG, PNG or WebP picture.`); continue; }
+    const id = "file-" + crypto.randomUUID();
+    local.set(id, { id, file: f.name, blob: f, url: URL.createObjectURL(f), jobs: [] }); n++;
+  }
+  if (n) { filter = filter === "done" ? "todo" : filter; render(); }
+}
+$("addFiles").onclick = () => $("files").click();
+$("files").onchange = (e) => { addLocal(e.target.files); e.target.value = ""; };
+document.addEventListener("dragover", (e) => e.preventDefault());
+document.addEventListener("drop", (e) => { e.preventDefault(); if (e.dataTransfer.files.length) addLocal(e.dataTransfer.files); });
+
+// ------------------------------------------------------------ buttons
+$("clear").onclick = () => { slots.fill(null); render(); };
+$("fill").onclick = () => {
+  const on = new Set(slots.filter(Boolean).map((s) => s.key));
+  const next = [...photos.filter((p) => stateOf(p) === "waiting"), ...photos.filter((p) => stateOf(p) === "none")].filter((p) => !on.has(p.id));
+  if (!next.length) return toast("No other pictures are waiting to print.");
+  for (let i = 0; i < 4 && next.length; i++) if (!slots[i]) slots[i] = { key: next.shift().id, turn: 0, fill: false };
+  render();
+};
+$("save").onclick = async () => {
+  try { const a = el("a", { href: URL.createObjectURL(await makeSheet()), download: `a4-sheet-${new Date().toTimeString().slice(0, 8).replace(/:/g, "")}.jpg` }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); }
+  catch (e) { fail(e); }
+};
+
+async function setMode(hand) {
+  if (hand === byHand()) return;
+  const { error } = await sb.from("events").update({ queue_paused: hand, pause_reason: hand ? "Arranging A4 sheets by hand" : null }).eq("id", event.id);
+  if (error) return fail(error);
+  event.queue_paused = hand; renderMode();
+  toast(hand ? "By hand: automatic printing is waiting." : "Automatic: the printer fills sheets of 4 by itself.");
+  refresh();
+}
+$("modeAuto").onclick = () => setMode(false);
+$("modeHand").onclick = () => setMode(true);
+
+$("print").onclick = async () => {
+  if (slots.some((s) => s && !find(s.key)?.file) && !byHand()) return toast("Choose By hand at the top first, so the same pictures don't print twice.");
+  busy = true; renderSheet();
+  try {
+    const src = URL.createObjectURL(await makeSheet());
+    const frame = el("iframe", { title: "Sheet to print" });
+    Object.assign(frame.style, { position: "fixed", right: "0", bottom: "0", width: "1px", height: "1px", border: "0", opacity: "0" });
+    frame.srcdoc = `<!doctype html><title>A4 sheet</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0}img{display:block;width:210mm;height:296.5mm}</style><img src="${src}">`;
+    await new Promise((ok, no) => { frame.onload = ok; frame.onerror = no; document.body.append(frame); });
+    await frame.contentDocument.images[0].decode();
+    const n = count();
+    const done = () => {
+      setTimeout(() => { frame.remove(); URL.revokeObjectURL(src); }, 60000);
+      $("askText").textContent = n === 1 ? "If it did, the picture is marked as printed." : `If it did, the ${n} pictures are marked as printed.`;
+      if (!$("ask").open) $("ask").showModal();
+    };
+    frame.contentWindow.addEventListener("afterprint", done, { once: true });
+    frame.contentWindow.focus(); frame.contentWindow.print();
+  } catch (e) { fail(e); } finally { busy = false; renderSheet(); }
+};
+$("askNo").onclick = () => $("ask").close();
+$("askYes").onclick = async () => {
+  const ids = slots.filter((s) => s && !find(s.key)?.file).map((s) => s.key);
+  $("askYes").disabled = true;
+  try {
+    if (ids.length) {
+      const { error } = await sb.rpc("admin_mark_printed", { p_photo_ids: ids });
+      if (error) throw new Error(/admin_mark_printed/.test(error.message) ? "Run file 006 in Supabase first. The sheet is kept here." : `Couldn't mark them as printed: ${error.message}`);
+    }
+    for (const s of slots) if (s && local.has(s.key)) { URL.revokeObjectURL(local.get(s.key).url); local.delete(s.key); }
+    slots.fill(null); $("ask").close(); toast("Sheet done. Ready for the next one.");
+    await refresh(); render();
+  } catch (e) { $("ask").close(); fail(e); } finally { $("askYes").disabled = false; }
+};
+
+// ------------------------------------------------------------ data
+async function refresh() {
+  if (!event) return;
+  const id = event.id;
+  const [ev, ph] = await Promise.all([
+    sb.from("events").select("*").eq("id", id).single(),
+    sb.from("photos").select("id, guest_name, created_at, print_path, print_no, layout, jobs:print_jobs(status)").eq("event_id", id).eq("status", "ready").order("created_at", { ascending: false }).limit(300),
+  ]);
+  if (ev.error || ph.error) return fail(ev.error || ph.error);
+  if (event.id !== id) return;
+  const list = ph.data.reverse(), now = Date.now(), need = list.map((p) => p.print_path).filter((p) => !(urls.get(p)?.expires > now));
+  if (need.length) {
+    const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(need, 3600);
+    if (error) return fail(error);
+    for (const d of data) if (d.signedUrl) urls.set(d.path, { url: d.signedUrl, expires: now + 3000000 });
+  }
+  event = ev.data; photos = list;
+  renderMode(); if (!drag) renderTray();
+}
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session?.user.app_metadata?.role !== "admin") { $("gate").hidden = false; return; }
+  const { data, error } = await sb.from("events").select("*").order("created_at", { ascending: false });
+  if (error) return fail(error);
+  events = data;
+  const want = new URLSearchParams(location.search).get("event");
+  event = events.find((e) => e.slug === want) || events.find((e) => e.is_active) || events[0];
+  $("eventSelect").replaceChildren(...events.map((e) => el("option", { value: e.id, textContent: e.name + (e.is_active ? " (active)" : "") })));
+  if (event) $("eventSelect").value = event.id;
+  $("eventSelect").onchange = (e) => { event = events.find((x) => x.id === e.target.value); photos = []; slots.fill(null); render(); refresh(); };
+  $("app").hidden = false; render(); await refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 4000);
+}
+boot().catch(fail);
+</script>
+</body>
+</html>

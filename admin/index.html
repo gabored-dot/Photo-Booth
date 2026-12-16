@@ -120,6 +120,7 @@
         <a id="qGuest" target="_blank" rel="noopener">📱 Guest page ↗</a>
         <a id="qScreen" target="_blank" rel="noopener">🖥️ Pickup screen ↗</a>
         <a id="qCard" target="_blank" rel="noopener">🪧 Table card ↗</a>
+        <a id="qSheet">🖐 Arrange A4 by hand</a>
         <button type="button" id="qQr">⬇ Download QR</button>
         <button type="button" id="qCopy">🔗 Copy guest link</button>
         <span class="note">Tip: add this page to your phone's home screen.</span>
@@ -580,7 +581,7 @@ async function renderQr() {
   if (!event) return;
   const link = pageLink("");
   $("uploadLink").href = link; $("uploadLink").textContent = link;
-  $("qGuest").href = link; $("qScreen").href = pageLink("screen/"); $("qCard").href = pageLink("card/");
+  $("qGuest").href = link; $("qScreen").href = pageLink("screen/"); $("qCard").href = pageLink("card/"); $("qSheet").href = `../sheet/?event=${encodeURIComponent(event.slug)}`;
   $("qCopy").onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Guest link copied"); } catch { prompt("Copy the guest link:", link); } };
   try {
     const { default: QRCode } = await import("https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm");
